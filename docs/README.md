@@ -1,8 +1,5 @@
 # Documentation of the Ignitify SDK
 
-> [!IMPORTANT]
-> **In development.** The package is not on npm yet. These pages describe the planned first version, `0.1.0`. Names can still change.
-
 ## Start here
 
 1. [Getting started](getting-started.md): from nothing to the first completed run.

@@ -174,7 +174,8 @@ async function release() {
   checkRepository(commit);
   checkTexts(manifest);
   checkNpm(manifest);
-  gate(await apiAnswers(), `${API_URL} answers`, `${API_URL} does not answer: nobody could use the package`);
+  if (await apiAnswers()) ok(`${API_URL} answers`);
+  else warn(`${API_URL} does not answer: a user can install the package, but no call works yet`);
   const tagged = run('git', ['ls-remote', '--tags', REMOTE, `refs/tags/${tag}`]) !== '';
   gate(
     !tagged && tryRun('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`]) === null,

@@ -4,7 +4,9 @@ All notable changes of `@ignitify/sdk`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-The first version. Nothing is released yet.
+## [0.1.0] - 2026-12-27
+
+The first version.
 
 ### Added
 

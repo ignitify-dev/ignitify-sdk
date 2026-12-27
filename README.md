@@ -2,9 +2,6 @@
 
 Start, schedule, watch and deploy [Ignitify](https://ignitify.dev) tasks from your own code. Ignitify builds your code and runs it in isolated MicroVMs; this SDK is the way to use it from an application or a CI job. The Ignitify CLI is not needed.
 
-> [!IMPORTANT]
-> **In development.** The package is not on npm yet. This page describes the planned first version, `0.1.0`. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
-
 ```ts
 import { Ignitify } from '@ignitify/sdk';
 

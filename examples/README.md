@@ -45,4 +45,4 @@ Each folder has a task, the script that deploys it, and the application that use
 | [tutorials/background-job](tutorials/background-job/app.ts)         | A web application: one run for one import, a verified callback, and a page that shows the result   |
 | [tutorials/customer-reports](tutorials/customer-reports/reports.ts) | A weekly schedule for each customer, and a [deploy from CI](tutorials/customer-reports/deploy.yml) |
 
-To try one, copy its folder into a project with `npm install @ignitify/sdk` (not on npm yet), set `IGNITIFY_API_KEY`, and run `node deploy.ts`. Running a `.ts` file as it is needs Node.js 22.18 or newer.
+To try one, copy its folder into a project with `npm install @ignitify/sdk`, set `IGNITIFY_API_KEY`, and run `node deploy.ts`. Running a `.ts` file as it is needs Node.js 22.18 or newer.

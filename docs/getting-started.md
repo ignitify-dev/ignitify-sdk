@@ -2,9 +2,6 @@
 
 From nothing to the first completed run. You make a key, a small task, one script that deploys it and one that runs it.
 
-> [!IMPORTANT]
-> **In development.** The package is not on npm yet, so step 1 does not work today. This page describes the planned first version, `0.1.0`.
-
 You need an Ignitify workspace, and Node.js 22.18 or newer: it runs the `.ts` files below as they are. (The SDK itself needs 22.13.)
 
 ## 1. Install the SDK
