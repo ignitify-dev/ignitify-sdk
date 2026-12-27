@@ -14,7 +14,7 @@ import {
   type PollRetry,
   type PollWait,
 } from './generated/shared.js';
-import { sdkErrorOf, WaitTimeoutError } from './core/errors.js';
+import { IgnitifyError, sdkErrorOf, WaitTimeoutError } from './core/errors.js';
 import { failureOf, hasReason } from './core/failure.js';
 import { wholeNumber } from './core/options.js';
 import { RETRY_AFTER_MAX_MS } from './core/retry.js';
@@ -87,6 +87,8 @@ export function createWatch({ id, signal, maxWaitMs: given, defaultMaxWaitMs }: 
   function lastError(error: unknown): Error {
     // Short failures until the end of the wait: the wait ended, and the work goes on.
     if (leftMs() === 0 && lastStatus !== null && isTransientError(pollErrorOf(error))) return timeout();
+    // The reader judged the answer itself.
+    if (error instanceof IgnitifyError) return error;
     return sdkErrorOf(failureOf(error, Date.now()), { label: `reading ${id}`, mayHaveApplied: false, id });
   }
 

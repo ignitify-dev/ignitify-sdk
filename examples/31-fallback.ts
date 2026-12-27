@@ -14,7 +14,7 @@ export async function lastGoodResult<T>(
   const { items } = await ignitify.runs.list({ task_name: task, status: 'COMPLETED', limit: 1 }).page();
   const newest = items[0];
   if (newest === undefined) return otherwise;
-  const { result } = await ignitify.runs.get(newest.resource_id);
+  const { result } = await ignitify.runs.get(newest.run_id);
   return isValid(result) ? result : otherwise;
 }
 

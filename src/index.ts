@@ -10,19 +10,14 @@ export {
 } from './core/errors.js';
 export type { CallOptions, ClientOptions, FollowOptions, IdempotentOptions, WaitOptions } from './core/options.js';
 export type { List, Page, PageParams } from './core/paging.js';
-export type {
-  DeploymentGetResponse,
-  RunOutputResponse,
-  RunWire as Run,
-  TenantFailure,
-  TimelineEvent,
-} from './generated/shared.js';
+export type { DeploymentGetResponse, RunOutputResponse, TenantFailure, TimelineEvent } from './generated/shared.js';
 export type { GroupCreateParams, Groups, Keys, Users } from './resources/access.js';
 export type { Deployments } from './resources/deployments.js';
 export type { Hook, HookCreated, Hooks } from './resources/hooks.js';
 export type { NotificationListParams, Notifications } from './resources/notifications.js';
 export type {
   EndedRun,
+  Run,
   RunListParams,
   RunParams,
   Runs,

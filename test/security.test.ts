@@ -116,7 +116,7 @@ describe('a redirect', () => {
   });
 
   it('every request says so, a read of a wait too', async () => {
-    const api = script(json({ status: 'COMPLETED' }));
+    const api = script(json({ resource_id: 'run_1', status: 'COMPLETED' }));
     const ignitify = clientOf(api);
     await ignitify.whoami();
     await ignitify.runs.wait('run_1');

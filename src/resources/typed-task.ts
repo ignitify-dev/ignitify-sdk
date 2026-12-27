@@ -1,6 +1,6 @@
-import type { RunScheduledResponse, RunWire } from '../generated/shared.js';
+import type { RunScheduledResponse } from '../generated/shared.js';
 import { pathPart, type IdempotentOptions, type WaitOptions } from '../core/options.js';
-import type { EndedRun, Runs, RunScheduleParams, RunStartOptions, RunStartParams, StartedRun } from './runs.js';
+import type { EndedRun, Run, Runs, RunScheduleParams, RunStartOptions, RunStartParams, StartedRun } from './runs.js';
 
 /** The shape of a task's code file. Used as a type only: the file is never loaded. */
 export interface TaskModule {
@@ -16,9 +16,9 @@ export interface TypedTask<M extends TaskModule> {
   start(params: Omit<RunStartParams<PayloadOf<M>>, 'task'>, options?: RunStartOptions): Promise<StartedRun>;
   startAndWait(
     params: Omit<RunStartParams<PayloadOf<M>>, 'task'>,
-    options?: RunStartOptions & WaitOptions<RunWire>,
+    options?: RunStartOptions & WaitOptions<Run>,
   ): Promise<EndedRun<ResultOf<M>>>;
-  wait(runId: string, options?: WaitOptions<RunWire>): Promise<EndedRun<ResultOf<M>>>;
+  wait(runId: string, options?: WaitOptions<Run>): Promise<EndedRun<ResultOf<M>>>;
   schedule(
     params: Omit<RunScheduleParams<PayloadOf<M>>, 'task'>,
     options?: IdempotentOptions,

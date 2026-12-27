@@ -14,7 +14,7 @@ export async function resizeImage(imageUrl: string): Promise<unknown> {
 
   // A failed run is a result, not an exception: always check the status.
   if (run.status !== 'COMPLETED') {
-    throw new Error(`resize-image ${run.status}: see run ${run.resource_id}`);
+    throw new Error(`resize-image ${run.status}: see run ${run.run_id}`);
   }
   return run.result;
 }

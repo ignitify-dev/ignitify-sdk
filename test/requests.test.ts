@@ -1,7 +1,7 @@
 // What goes out for each method, byte for byte.
 import { describe, expect, it } from 'vitest';
-import type { Ignitify } from '../src/index.js';
-import { clientOf, collect, errorOf, json, script, started, useFastClock } from './fake-api.js';
+import type { Ignitify, Run } from '../src/index.js';
+import { clientOf, collect, errorOf, json, run, script, started, useFastClock } from './fake-api.js';
 
 useFastClock();
 
@@ -87,7 +87,7 @@ describe('the other calls', () => {
       'no key',
     ],
   ])('%s', async (_name, call, line, body, key) => {
-    const api = script(json({}));
+    const api = script(json({ resource_id: 'run_1' }));
     await call(clientOf(api));
     const [sent] = api.sent;
     expect(`${sent?.method} ${sent?.path}`).toBe(line);
@@ -100,6 +100,30 @@ describe('the other calls', () => {
     expect(first).toEqual({ run_id: 'run_1', status: 'PENDING', capacity: {}, replayed: false });
     const again = script(started({ 'idempotent-replayed': 'true' }));
     expect((await clientOf(again).runs.start({ task: 't', payload: {} })).replayed).toBe(true);
+  });
+
+  it('every run has its public id as run_id', async () => {
+    const { runs } = clientOf(script(json(run('COMPLETED'))));
+    const seen: string[] = [];
+    const onUpdate = ({ run_id }: Run): void => void seen.push(run_id);
+    const [row] = await collect(clientOf(script(json({ runs: [run('COMPLETED')] }))).runs.list());
+    const starter = clientOf(script(started(), json(run('COMPLETED')))).runs;
+    const all = [
+      await runs.get('run_1'),
+      await runs.wait('run_1', { onUpdate }),
+      await starter.startAndWait({ task: 't', payload: {} }, { onUpdate }),
+      row,
+    ];
+    expect(all.map((r) => [r?.run_id, r?.resource_id])).toEqual(Array(4).fill(['run_1', 'run_1']));
+    expect(seen).toEqual(['run_1', 'run_1']);
+  });
+
+  it.each([{}, { status: 'COMPLETED' }])('%j is not a run', async (body) => {
+    const { runs } = clientOf(script(json(body)));
+    const lost = { name: 'ConnectionError', mayHaveApplied: false };
+    expect(await errorOf(runs.get('run_1'))).toMatchObject({ ...lost, id: null });
+    const error = await errorOf(runs.wait('run_1'));
+    expect(error).toMatchObject({ ...lost, id: 'run_1', message: expect.stringContaining('no resource_id') as string });
   });
 
   it('a typed task is the same call with its slug', async () => {
@@ -191,7 +215,7 @@ describe('a list', () => {
   });
 
   it('a filter goes out with each page', async () => {
-    const api = script(json({ runs: rows(0, 1) }), json({ runs: [] }));
+    const api = script(json({ runs: [{ id: 'id-0', resource_id: 'run_0' }] }), json({ runs: [] }));
     await collect(clientOf(api).runs.list({ status: 'FAILED', task_name: 't', limit: 1 }));
     expect(api.sent.map((s) => s.path)).toEqual([
       '/runs?status=FAILED&task_name=t&limit=1',

@@ -1,7 +1,7 @@
 // The entry `@ignitify/sdk/deploy`. It is apart from the main entry, so an application that only starts
 // runs loads no file or YAML code. Everything exported here is public.
 import { transportOf, type Ignitify } from '../client.js';
-import { ApiError } from '../core/errors.js';
+import { ApiError, checkedId } from '../core/errors.js';
 import { wholeNumber, type CallOptions, type WaitOptions } from '../core/options.js';
 import {
   API_ERROR,
@@ -62,6 +62,7 @@ export async function startDeploy(
     { method: 'POST', path: TENANT_PATHS.DEPLOYMENTS, body, effect: 'same' },
     { ...options, timeoutMs: options.timeoutMs ?? UPLOAD_TRY_MS },
   );
+  checkedId(accepted, 'deployment_id', { label: `POST ${TENANT_PATHS.DEPLOYMENTS}`, mayHaveApplied: true, id: null });
   return { ...accepted, warnings };
 }
 

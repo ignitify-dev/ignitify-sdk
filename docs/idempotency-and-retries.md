@@ -12,7 +12,7 @@ const run = await ignitify.runs.start(
 console.log(run.run_id, run.replayed ? 'was started before' : 'is new');
 ```
 
-Run this twice: the second call gives the first run again and starts nothing.
+Run this twice: the second call gives the first run again and starts nothing. Only `start` tells you this, with `replayed`. The `status` is then the one of the first answer: `runs.get` gives the current one.
 
 ## Choose the key
 

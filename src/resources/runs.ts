@@ -1,7 +1,6 @@
 import {
   decideRunPoll,
   IDEMPOTENT_REPLAYED_HEADER,
-  isRecord,
   STOP_QUERY,
   TENANT_PATHS,
   type CapacityReport,
@@ -28,7 +27,7 @@ import {
   type IdempotentOptions,
   type WaitOptions,
 } from '../core/options.js';
-import { sdkErrorOf } from '../core/errors.js';
+import { checkedId } from '../core/errors.js';
 import { rowList, type List, type PageParams } from '../core/paging.js';
 import type { ApiCall, Transport } from '../http.js';
 import { createWatch } from '../watch.js';
@@ -71,15 +70,22 @@ export interface RunStartOptions extends IdempotentOptions {
 export interface StartedRun {
   /** `run_…`. Store this one. */
   readonly run_id: string;
+  /** The status when the run was started, also when `replayed` is `true`: `get` gives the current one. */
   readonly status: string;
   readonly capacity: CapacityReport;
   readonly notices?: readonly RunNotice[];
-  /** `true`: an earlier request with this idempotency key started the run. It can be an earlier try of this call. */
+  /** `true`: an earlier request with this idempotency key started the run. It can be an earlier try of this call. Only `start` tells this. */
   readonly replayed: boolean;
 }
 
+/** A run. */
+export type Run = RunWire & {
+  /** `run_…`, the same as `resource_id`: the name that `start` and a callback use. */
+  readonly run_id: string;
+};
+
 /** A run that ended. `result` has the type of the task only when `status` is `COMPLETED`; else it holds the error. */
-export type EndedRun<R = unknown> = Omit<RunWire, 'status' | 'result'> &
+export type EndedRun<R = unknown> = Omit<Run, 'status' | 'result'> &
   (
     | { readonly status: 'COMPLETED'; readonly result: R }
     | { readonly status: 'FAILED' | 'CANCELLED'; readonly result: unknown }
@@ -104,14 +110,14 @@ export interface Runs {
    * Each SDK error after the start has the run id in `error.id`. An abort throws your own reason, with no id:
    * to stop a wait and keep the run, use `start`, store the id, then `wait`.
    */
-  startAndWait(params: RunStartParams, options?: RunStartOptions & WaitOptions<RunWire>): Promise<EndedRun>;
+  startAndWait(params: RunStartParams, options?: RunStartOptions & WaitOptions<Run>): Promise<EndedRun>;
   /** Resolves for FAILED and CANCELLED too: a failed run is a result, not an exception. */
-  wait(runId: string, options?: WaitOptions<RunWire>): Promise<EndedRun>;
+  wait(runId: string, options?: WaitOptions<Run>): Promise<EndedRun>;
   /** One run at a later time. It is a schedule until it fires: cancel it with `schedules.delete`. */
   schedule(params: RunScheduleParams, options?: IdempotentOptions): Promise<RunScheduledResponse>;
-  get(runId: string, options?: CallOptions): Promise<RunWire>;
+  get(runId: string, options?: CallOptions): Promise<Run>;
   /** Newest first. */
-  list(params?: RunListParams, options?: CallOptions): List<RunWire>;
+  list(params?: RunListParams, options?: CallOptions): List<Run>;
   /** `draining: true` in the answer = the run may still finish; nothing is cancelled yet. */
   cancel(
     runId: string,
@@ -139,6 +145,9 @@ export interface Runs {
   failures(params?: { readonly days?: number }, options?: CallOptions): Promise<FailuresResponse>;
 }
 
+/** A start or a schedule with no id in its answer: the run may exist, and nobody can name it. */
+const CREATE = { label: `POST ${TENANT_PATHS.RUNS}`, mayHaveApplied: true, id: null } as const;
+
 /** A wait reads often at first, and rarely when the run is long: all calls of a workspace share one rate. */
 const RUN_WAIT = { BASE_MS: 500, MAX_MS: 3_000, LONG_AFTER_MS: 60_000, LONG_MAX_MS: 10_000 } as const;
 /** The end of a wait or a follow of a run, when the caller names none. */
@@ -153,9 +162,8 @@ export function createRuns(api: Transport): Runs {
     }
     const slotWaitMs = wholeNumber('waitForSlotMs', options.waitForSlotMs) ?? 0;
     const { data, headers } = await api.answer<RunSubmittedResponse>({ ...startCall(params), slotWaitMs }, options);
-    checkedId(data, 'resource_id');
     return {
-      run_id: data.resource_id,
+      run_id: checkedId(data, 'resource_id', CREATE),
       status: data.status,
       capacity: data.capacity,
       ...(data.notices && { notices: data.notices }),
@@ -167,7 +175,8 @@ export function createRuns(api: Transport): Runs {
     const path = pathOf(runId);
     const watch = createWatch({ id: runId, signal, maxWaitMs, defaultMaxWaitMs: RUN_MAX_WAIT_MS });
     const { action, view } = await watch.until({
-      read: (limits) => api.once<RunWire>({ method: 'GET', path }, limits),
+      read: async (limits) =>
+        runOf(await api.once<RunWire>({ method: 'GET', path }, limits), `reading ${runId}`, runId),
       decide: (run, elapsedMs, attempt) => {
         const maxMs = elapsedMs < RUN_WAIT.LONG_AFTER_MS ? RUN_WAIT.MAX_MS : RUN_WAIT.LONG_MAX_MS;
         const budget = { BASE_MS: RUN_WAIT.BASE_MS, MAX_MS: maxMs, TIMEOUT_MS: watch.maxWaitMs };
@@ -195,16 +204,20 @@ export function createRuns(api: Transport): Runs {
     },
     schedule: async (params, options) => {
       const data = await api.json<RunScheduledResponse>(startCall(params, instantText('at', params.at)), options);
-      checkedId(data, 'schedule_id');
+      checkedId(data, 'schedule_id', CREATE);
       return data;
     },
-    get: async (runId, options) => api.json({ method: 'GET', path: pathOf(runId) }, options),
+    get: async (runId, options) => {
+      const path = pathOf(runId);
+      return runOf(await api.json<RunWire>({ method: 'GET', path }, options), `GET ${path}`);
+    },
     list: (params = {}, options) => {
       const { status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id } = params;
       const filter = checkedFilters({ status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id });
       return rowList(params, async (row) => {
         const call = { method: 'GET', path: TENANT_PATHS.RUNS, query: { ...filter, ...row } } as const;
-        return (await api.json<RunListResponse>(call, options)).runs;
+        const { runs } = await api.json<RunListResponse>(call, options);
+        return runs.map((run) => runOf(run, `GET ${call.path}`));
       });
     },
     cancel: async (runId, { force, grace_ms } = {}, options) => {
@@ -262,9 +275,7 @@ function startCall(params: RunParams, at?: string): ApiCall {
   return { method: 'POST', path: TENANT_PATHS.RUNS, body, keyed: true };
 }
 
-/** A 2xx with no id is not from the API (a proxy): the run may exist, and nobody can name it. */
-function checkedId(data: unknown, name: 'resource_id' | 'schedule_id'): void {
-  if (isRecord(data) && typeof data[name] === 'string' && data[name] !== '') return;
-  const failure = { kind: 'lost', detail: `the answer has no ${name}` } as const;
-  throw sdkErrorOf(failure, { label: `POST ${TENANT_PATHS.RUNS}`, mayHaveApplied: true, id: null });
+/** A run as the SDK gives it: with the public id under the name that `start` and a callback use. */
+function runOf(row: RunWire, label: string, id: string | null = null): Run {
+  return { ...row, run_id: checkedId(row, 'resource_id', { label, mayHaveApplied: false, id }) };
 }

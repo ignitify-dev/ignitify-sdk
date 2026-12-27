@@ -1,4 +1,4 @@
-import type { ApiErrorReason, DeploymentGetResponse } from '../generated/shared.js';
+import { isRecord, type ApiErrorReason, type DeploymentGetResponse } from '../generated/shared.js';
 import type { Failure } from './failure.js';
 
 /** The base of every error the SDK throws, except a `TypeError` for a wrong option and the caller's own abort reason. */
@@ -114,4 +114,11 @@ export function sdkErrorOf(failure: Failure, { label, mayHaveApplied, id }: Erro
   }
   const doubt = mayHaveApplied ? '. The server may have done the work' : '';
   return new ConnectionError(`${label}: no usable answer (${failure.detail})${doubt}`, mayHaveApplied, id);
+}
+
+/** The id in a 2xx answer. An answer without it is not from the API (a proxy), so it is no usable answer. */
+export function checkedId(data: unknown, name: string, context: ErrorContext): string {
+  const id = isRecord(data) ? data[name] : undefined;
+  if (typeof id === 'string' && id !== '') return id;
+  throw sdkErrorOf({ kind: 'lost', detail: `the answer has no ${name}` }, context);
 }

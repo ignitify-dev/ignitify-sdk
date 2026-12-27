@@ -25,7 +25,7 @@ The folder and its `task.yaml` are the only definition of the task. It needs:
 - the code, with the entry file,
 - the lockfile of the runtime, for example `package-lock.json`.
 
-Files such as `.env` and `node_modules` are never uploaded. An excluded `.env` is named in `accepted.warnings`: print them. To leave out more, add a `.ignitifyignore` file. The limit of an upload is 64 MiB.
+Files such as `.env` and `node_modules` are never uploaded. An excluded `.env` is named in `accepted.warnings`: print them. The warning names the CLI command `secret:set`; from code, `secrets.set` does the same. To leave out more, add a `.ignitifyignore` file. The limit of an upload is 64 MiB.
 
 When the folder cannot be uploaded, you get a `SourceError` with every problem in `problems`, and nothing was sent. The SDK checks only what it must: the server checks `task.yaml`.
 
@@ -84,18 +84,18 @@ jobs:
 
 ## When it fails
 
-| Error                                                                | Meaning                                                             | What to read                         |
-| :------------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------- |
-| `SourceError`                                                        | The folder cannot be uploaded. Nothing was sent                     | `problems`                           |
-| `ApiError` 404 `task-not-found`                                      | The task does not exist                                             | Create it, or set `createTask`       |
-| `ApiError` 403 `permission-denied`                                   | The key may not do this                                             | `body.needed`: the permission        |
-| `ApiError` `capability-denied`, `ceiling-exceeded`                   | The plan does not include what `task.yaml` asks for                 | `message`                            |
-| `ApiError` 402                                                       | The workspace has no credit for a build                             | Tell the owner                       |
-| `ApiError` 400                                                       | The server refuses something in `task.yaml`, or a secret is missing | `message`, and `body.field` when set |
-| `ApiError` 429 `schedule-quota`, `webhook-quota`, `deployment-quota` | A limit of the plan is reached                                      | `body.limit`, `body.observed`        |
-| `ApiError` 429 `deployment-rate-quota`                               | Too many deploys in a short time                                    | `retryAfterMs`                       |
-| `BuildFailedError`                                                   | The build failed, or a limit of the plan was reached while it ran   | `deployment.failure_reason`, `log`   |
-| `WaitTimeoutError`                                                   | The build still goes on after `maxWaitMs` (15 minutes)              | `id`: wait again                     |
+| Error                                                                                                              | Meaning                                                             | What to read                         |
+| :----------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :----------------------------------- |
+| `SourceError`                                                                                                      | The folder cannot be uploaded. Nothing was sent                     | `problems`                           |
+| `ApiError` 404 `task-not-found`                                                                                    | The task does not exist                                             | Create it, or set `createTask`       |
+| `ApiError` 403 `permission-denied`                                                                                 | The key may not do this                                             | `body.needed`: the permission        |
+| `ApiError` `capability-denied`, `ceiling-exceeded`                                                                 | The plan does not include what `task.yaml` asks for                 | `message`                            |
+| `ApiError` 402                                                                                                     | The workspace has no credit for a build                             | Tell the owner                       |
+| `ApiError` 400                                                                                                     | The server refuses something in `task.yaml`, or a secret is missing | `message`, and `body.field` when set |
+| `ApiError` 429 `schedule-quota`, `webhook-quota`, `deployment-quota`, `image-store-quota`, `monthly-compute-quota` | A limit of the plan is reached                                      | `body.limit`, `body.observed`        |
+| `ApiError` 429 `deployment-rate-quota`                                                                             | Too many deploys in a short time                                    | `retryAfterMs`                       |
+| `BuildFailedError`                                                                                                 | The build failed, or a limit of the plan was reached while it ran   | `deployment.failure_reason`, `log`   |
+| `WaitTimeoutError`                                                                                                 | The build still goes on after `maxWaitMs` (15 minutes)              | `id`: wait again                     |
 
 - **The secrets that `on_finish` and `webhook` name must exist before the deploy,** at least 32 characters each. Else the deploy is a 400 that names the secret.
 - Schedules, the callback and the webhook change only when the build is ready. A failed build changes none of them.

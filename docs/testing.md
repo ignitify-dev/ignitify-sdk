@@ -24,7 +24,7 @@ test('a sign-up starts one run', async () => {
 
 - **Give the client to your functions as a parameter.** Then a test can give them another one.
 - `maxRetries: 0` makes a test of an error fast: the SDK does not try again.
-- Your fake gets every request, the reads of a wait too. Answer `GET /runs/…` with `{ "status": "COMPLETED", "result": … }` to end a wait at once.
+- Your fake gets every request, the reads of a wait too. Answer `GET /runs/…` with `{ "resource_id": "run_test1", "status": "COMPLETED", "result": … }` to end a wait at once. An answer with no `resource_id` is not a run: a wait tries again.
 
 ## An error of the API
 

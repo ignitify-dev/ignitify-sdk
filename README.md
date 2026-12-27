@@ -64,7 +64,7 @@ Make one client for the process and share it.
 
 ```ts
 const run = await ignitify.runs.startAndWait({ task: 'resize-image', payload: { width: 800 } });
-if (run.status !== 'COMPLETED') throw new Error(`resize-image ${run.status}: see run ${run.resource_id}`);
+if (run.status !== 'COMPLETED') throw new Error(`resize-image ${run.status}: see run ${run.run_id}`);
 ```
 
 **Start only.** Answer your user at once and store the run id.

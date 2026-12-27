@@ -60,6 +60,12 @@ describe('startDeploy', () => {
     expect(sent[1]?.headers.get('content-type')).toBeNull();
   });
 
+  it.each([{}, { resource_id: 'dep_1' }, { deployment_id: '' }])('an answer %j is no success', async (body) => {
+    const client = clientOf(script(task(), json(body, 202)));
+    const error = await errorOf(startDeploy(client, { dir: nodeTask() }));
+    expect(error).toMatchObject({ name: 'ConnectionError', mayHaveApplied: true, id: null });
+  });
+
   it('never sends an idempotency key: the server would not see a changed upload', async () => {
     const { client, sent } = world(task(), accepted());
     await settle(startDeploy(client, { dir: nodeTask() }));

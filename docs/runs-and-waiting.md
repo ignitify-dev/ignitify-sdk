@@ -11,7 +11,7 @@ const run = await ignitify.runs.startAndWait({
 });
 
 if (run.status === 'COMPLETED') console.log(run.result);
-else console.error(`${run.status}: see run ${run.resource_id}`);
+else console.error(`${run.status}: see run ${run.run_id}`);
 ```
 
 The key needs `runs.write` to start a run and `runs.read` to wait for it.
@@ -51,6 +51,8 @@ const run = await ignitify.runs.wait(runId, { maxWaitMs: 5 * 60_000 });
 - A wait goes on through a short outage. It gives up only after at least three failed reads in a row over 60 seconds.
 - `onUpdate` gets each answer that the wait reads. A fast task can end between two reads, so do not expect every status or every `progress` value.
 
+Each run that the SDK gives you has its id in `run_id`. It is the id that `start` returned and that a callback names.
+
 If your process can restart while a run goes on, use `start`, store the `run_id`, and call `wait` with it.
 
 ## Stop and delete
@@ -88,7 +90,7 @@ if (cause?.class === 'task') console.error(`your code failed: ${cause.text}`);
 ## Lists
 
 ```ts
-for await (const run of ignitify.runs.list({ status: 'FAILED' })) console.log(run.resource_id);
+for await (const run of ignitify.runs.list({ status: 'FAILED' })) console.log(run.run_id);
 
 const page = await ignitify.runs.list({ limit: 20 }).page(); // one page
 const next = await ignitify.runs.list({ limit: 20, cursor: page.next_cursor ?? undefined }).page();
