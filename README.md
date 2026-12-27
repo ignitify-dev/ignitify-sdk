@@ -1,6 +1,29 @@
-# Ignitify SDK for TypeScript
+<p align="center">
+  <a href="https://ignitify.dev/sdk"><img src="https://ignitify.dev/ignitify-icon-512.png" alt="Ignitify" width="104" height="104"></a>
+</p>
 
-Start, schedule, watch and deploy [Ignitify](https://ignitify.dev) tasks from your own code. Ignitify builds your code and runs it in isolated MicroVMs; this SDK is the way to use it from an application or a CI job. The Ignitify CLI is not needed.
+<h1 align="center">Ignitify SDK for TypeScript</h1>
+
+<p align="center"><b>Run background jobs in isolated MicroVMs, from your own code.</b></p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@ignitify/sdk"><img src="https://img.shields.io/npm/v/@ignitify/sdk?color=ff6a00&label=npm" alt="npm version"></a>
+  <a href="https://github.com/ignitify-dev/ignitify-sdk/actions/workflows/check.yml"><img src="https://github.com/ignitify-dev/ignitify-sdk/actions/workflows/check.yml/badge.svg?branch=main" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22.13-333" alt="Node.js 22.13 or newer">
+  <img src="https://img.shields.io/badge/dependencies-0-333" alt="No run-time dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-333" alt="Apache-2.0"></a>
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/README.md">Guides</a> ·
+  <a href="docs/use-cases.md">Use cases</a> ·
+  <a href="docs/reference.md">Reference</a> ·
+  <a href="examples/README.md">Examples</a> ·
+  <a href="https://ignitify.dev/docs">Platform docs</a>
+</p>
+
+[Ignitify](https://ignitify.dev) builds your code and runs it in isolated MicroVMs. With this SDK, your application or CI job starts, schedules, watches and deploys that code.
 
 ```ts
 import { Ignitify } from '@ignitify/sdk';
@@ -20,9 +43,19 @@ if (run.status === 'COMPLETED') console.log(run.result);
 - **Typed:** strict TypeScript types, and payload and result types from your task's own code.
 - **No run-time dependencies.**
 
-**Documentation:** [Getting started](docs/getting-started.md) · [Guides](docs/README.md) · [Use cases](docs/use-cases.md) · [Reference](docs/reference.md) · [Examples](examples/README.md) · [SDK, CLI or Terraform?](docs/sdk-cli-terraform.md)
+## What you can do
 
-**Contents:** [Install](#install) · [Set the key](#set-the-key) · [Run a task](#run-a-task) · [Schedules](#schedules) · [Callbacks](#know-when-a-run-ends) · [Deploy](#deploy-from-ci) · [Errors](#errors) · [Test your code](#test-your-code) · [Versions](#versions) · [Help](#help)
+| You want to                            | Use                                  | Guide                                                    |
+| :------------------------------------- | :----------------------------------- | :------------------------------------------------------- |
+| Start a run and get its result         | `runs.startAndWait`                  | [Runs and waiting](docs/runs-and-waiting.md)             |
+| Start a run and answer your user now   | `runs.start`                         | [Runs and waiting](docs/runs-and-waiting.md)             |
+| Start one run for one event            | `idempotencyKey`                     | [Idempotency](docs/idempotency-and-retries.md)           |
+| Run later, or each week for a customer | `runs.schedule`, `schedules.create`  | [Schedules](docs/schedules.md)                           |
+| Know when a run ends                   | `verifyCallback`                     | [Webhooks and callbacks](docs/webhooks-and-callbacks.md) |
+| Chain runs, or start many              | `runs`                               | [Flow control](docs/flow-control.md)                     |
+| Deploy from CI, with no CLI            | `deploy` from `@ignitify/sdk/deploy` | [Deploy from CI](docs/deploying-from-ci.md)              |
+
+SDK, CLI or Terraform? [This page](docs/sdk-cli-terraform.md) helps you choose.
 
 ## Install
 

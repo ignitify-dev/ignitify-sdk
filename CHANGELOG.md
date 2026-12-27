@@ -4,6 +4,12 @@ All notable changes of `@ignitify/sdk`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
+### Changed
+
+- A new README, with a table of what you can do and the guide for each. The code is the same as in 0.1.0.
+
 ## [0.1.0] - 2026-12-27
 
 The first version.
