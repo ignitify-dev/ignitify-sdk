@@ -78,7 +78,10 @@ describe('runs.logs with follow', () => {
       ['the old offset is refused (400)', refusal(400, 'invalid-cursor')],
       ['the old output is gone (410)', refusal(410, 'host-gone')],
       ['the connection breaks', reset()],
-      ['the page of the old VM still comes', json({ bytes: 'STALE\n', next_offset: 99, truncated: false })],
+      [
+        'the page of the old VM still comes',
+        json({ run_id: 'run_1', bytes: 'STALE\n', next_offset: 99, truncated: false }),
+      ],
       ['the page is read across the change', undefined],
     ];
     it.each(cases)('%s', async (_name, step) => {
@@ -136,8 +139,8 @@ describe('runs.logs with follow', () => {
 describe('runs.logs without follow', () => {
   it('reads what exists from an offset, over full pages', async () => {
     const api = script(
-      json({ bytes: 'a\n', next_offset: 12, truncated: true }),
-      json({ bytes: 'b\n', next_offset: 14, truncated: false }),
+      json({ run_id: 'run_1', bytes: 'a\n', next_offset: 12, truncated: true }),
+      json({ run_id: 'run_1', bytes: 'b\n', next_offset: 14, truncated: false }),
     );
     const pages = await collect(clientOf(api).runs.logs('run_1', { fromOffset: 10 }));
     expect(pages.map((p) => [p.bytes, p.next_offset])).toEqual([

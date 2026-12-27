@@ -1,7 +1,18 @@
 // The calls of the smaller resources: what goes out, what comes back, and what is safe twice.
 import { describe, expect, it } from 'vitest';
 import { ApiError, type Ignitify } from '../src/index.js';
-import { clientOf, collect, errorOf, json, refusal, reset, script, settle, useFastClock } from './fake-api.js';
+import {
+  anyAnswer,
+  clientOf,
+  collect,
+  errorOf,
+  json,
+  refusal,
+  reset,
+  script,
+  settle,
+  useFastClock,
+} from './fake-api.js';
 
 useFastClock();
 
@@ -29,7 +40,7 @@ describe('the bytes of a call that takes the key of the caller', () => {
       '{"task":"report","cron":"* * * * *","payload":{}}',
     ],
   ])('schedules.create, %s', async (_name, params, bytes) => {
-    const api = script(json({}, 201));
+    const api = script(anyAnswer({}, 201));
     await clientOf(api).schedules.create(params, { idempotencyKey: 'report:customer-1' });
     expect(api.sent[0]).toMatchObject({ method: 'POST', path: '/schedules', body: bytes });
     expect(api.sent[0]?.headers.get('idempotency-key')).toBe('report:customer-1');
@@ -130,7 +141,7 @@ describe('what goes out', () => {
     ['keys.list of a user', (i) => i.keys.list({ user: 'app' }), 'GET /keys?user=app', null, 'no key'],
     ['keys.revoke', (i) => i.keys.revoke('key_1'), 'DELETE /keys/key_1', null, 'no key'],
   ])('%s', async (_name, call, line, body, key) => {
-    const api = script(json({ hook_id: 'h' }));
+    const api = script(anyAnswer());
     await call(clientOf(api));
     const [sent] = api.sent;
     expect(`${sent?.method} ${sent?.path}`).toBe(line);
@@ -149,7 +160,7 @@ describe('what comes back', () => {
   });
 
   it('a call whose answer tells nothing gives nothing, also for a 204', async () => {
-    const i = clientOf(script(json({ name: 'N', stored: true })));
+    const i = clientOf(script(json({ name: 'N', stored: true, deleted: {} })));
     expect(await i.secrets.set({ name: 'N', value: 'v' })).toBeUndefined();
     expect(await i.secrets.delete('N')).toBeUndefined();
     expect(await i.hooks.delete('hook_1')).toBeUndefined();
@@ -289,7 +300,7 @@ describe('after a lost answer', () => {
     ['groups.delete', (i) => i.groups.delete('g'), 'not repeated'],
     ['keys.revoke', (i) => i.keys.revoke('key_1'), 'not repeated'],
   ])('%s', async (_name, call, repeated) => {
-    const api = script(reset(), json({}));
+    const api = script(reset(), anyAnswer());
     const work = call(clientOf(api));
     if (repeated === 'not repeated') expect(await errorOf(work)).toMatchObject({ mayHaveApplied: true });
     else await settle(work);

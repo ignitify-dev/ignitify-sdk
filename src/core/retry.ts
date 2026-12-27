@@ -30,6 +30,9 @@ const REPEAT: ReadonlySet<string> = new Set([
 /** The workspace runs as much as its plan allows at one time. Another run must end first. */
 const NO_SLOT: ReadonlySet<string> = new Set([REFUSAL_REASON.CONCURRENT_RUN_QUOTA, REFUSAL_REASON.RUN_UNIT_QUOTA]);
 
+/** A server error that a new try cannot change. */
+const LASTING: ReadonlySet<string> = new Set([API_ERROR.AGENT_OUTDATED_CURSOR]);
+
 const BACKOFF = { BASE_MS: 500, MAX_MS: 8_000 } as const;
 const SLOT_BACKOFF = { BASE_MS: 1_000, MAX_MS: 10_000 } as const;
 /** A server that asks for a longer pause than this gets no silent wait: the caller decides. */
@@ -87,6 +90,7 @@ export function decideRetry(
 function canRepeat(failure: Failure, effect: Effect): boolean {
   if (failure.kind === 'answer' && failure.reason !== null) {
     if (REPEAT.has(failure.reason)) return true;
+    if (LASTING.has(failure.reason)) return false;
     if (REPEAT_WHEN_TIMED.has(failure.reason)) return failure.retryAfterMs !== null;
   }
   // All other answers are a decision of the API. Without an answer, only a call that is safe twice goes again.

@@ -244,13 +244,23 @@ function encodeBody({ body, bodyText }) {
   if (body === void 0) return void 0;
   return typeof FormData !== "undefined" && body instanceof FormData ? body : JSON.stringify(body);
 }
+function firstAbort(sources) {
+  const controller = new AbortController();
+  const undo = sources.map((source) => {
+    const stop = () => controller.abort(source.reason);
+    if (source.aborted) stop();
+    else source.addEventListener("abort", stop, { once: true });
+    return () => source.removeEventListener("abort", stop);
+  });
+  return { signal: controller.signal, release: () => undo.forEach((remove) => remove()) };
+}
 async function request(url, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const body = encodeBody(opts);
   const method = opts.method ?? "GET";
   const timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const deadline = AbortSignal.timeout(timeoutMs);
-  const signal = opts.signal === void 0 ? deadline : AbortSignal.any([opts.signal, deadline]);
+  const { signal, release } = firstAbort(opts.signal === void 0 ? [deadline] : [opts.signal, deadline]);
   const redirect = opts.redirect === void 0 ? {} : { redirect: opts.redirect };
   try {
     const res = await fetchImpl(url, { method, headers: opts.headers, body, signal, ...redirect });
@@ -261,6 +271,8 @@ async function request(url, opts = {}) {
     if (e?.name !== "TimeoutError" || opts.signal?.aborted === true && e === opts.signal.reason) throw e;
     const mayComplete = method === "GET" ? "" : " \u2014 the server may still complete it; check before you repeat";
     throw new RequestTimeoutError(`no answer from ${method} ${url} within ${Math.round(timeoutMs / 1e3)} s${mayComplete}`, { cause: e });
+  } finally {
+    release();
   }
 }
 var REAL_CLOCK = { sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now() };

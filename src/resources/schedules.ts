@@ -5,7 +5,6 @@ import {
   type ScheduleDetailResponse,
   type ScheduleListResponse,
   type ScheduleOverlap,
-  type SchedulePreviewRequest,
   type SchedulePreviewResponse,
   type ScheduleUpdateRequest,
   type ScheduleWire,
@@ -13,20 +12,39 @@ import {
 import { pathPart, type CallOptions, type IdempotentOptions } from '../core/options.js';
 import type { Transport } from '../http.js';
 
-export type ScheduleCreateParams = Omit<ScheduleCreateRequest, 'overlap'> & {
+export interface ScheduleCreateParams {
+  /** The slug or an id of the task. */
+  readonly task: string;
+  readonly cron: string;
+  /** An IANA name, for example `Europe/Stockholm`. Default `UTC`. */
+  readonly timezone?: string | undefined;
+  readonly payload: unknown;
   /** What happens when a run of this schedule still goes on. Default `skip`. */
-  readonly overlap?: ScheduleOverlap;
-};
+  readonly overlap?: ScheduleOverlap | undefined;
+  readonly timeout_sec?: number | undefined;
+  readonly deadline_sec?: number | undefined;
+  readonly preset?: string | undefined;
+  /** Replaces the WHOLE stored `execution` block, network rules included. */
+  readonly execution?: unknown;
+}
 
 /** Only the fields to change. `null` removes a run setting: the deployment's value counts again. */
-export interface ScheduleUpdateParams extends Pick<
-  ScheduleUpdateRequest,
-  'cron' | 'timezone' | 'payload' | 'execution'
-> {
-  readonly overlap?: ScheduleOverlap;
-  readonly preset?: string | null;
-  readonly timeout_sec?: number | null;
-  readonly deadline_sec?: number | null;
+export interface ScheduleUpdateParams {
+  readonly cron?: string | undefined;
+  /** `null`: the default again. */
+  readonly timezone?: string | null | undefined;
+  readonly payload?: unknown;
+  readonly overlap?: ScheduleOverlap | undefined;
+  readonly timeout_sec?: number | null | undefined;
+  readonly deadline_sec?: number | null | undefined;
+  readonly preset?: string | null | undefined;
+  readonly execution?: unknown;
+}
+
+export interface SchedulePreviewParams {
+  readonly cron: string;
+  /** Default `UTC`. */
+  readonly timezone?: string | undefined;
 }
 
 /** A recurring schedule. `name` is its name in task.yaml, `null` for one made by hand. */
@@ -50,7 +68,7 @@ export interface Schedules {
   /** Both kinds. Runs that started go on. */
   delete(scheduleId: string, options?: CallOptions): Promise<void>;
   /** The next times of an expression. It changes nothing, but the key needs `schedules.write`. */
-  preview(params: SchedulePreviewRequest, options?: CallOptions): Promise<SchedulePreviewResponse>;
+  preview(params: SchedulePreviewParams, options?: CallOptions): Promise<SchedulePreviewResponse>;
 }
 
 export function createSchedules(api: Transport): Schedules {
@@ -59,11 +77,17 @@ export function createSchedules(api: Transport): Schedules {
     scheduleId: string,
     body: { readonly [K in keyof ScheduleUpdateRequest]: unknown },
     options?: CallOptions,
-  ): Promise<Schedule> => api.json({ method: 'PATCH', path: pathOf(scheduleId), body }, options);
+  ): Promise<Schedule> =>
+    api.json({ method: 'PATCH', path: pathOf(scheduleId), body, answerHas: 'schedule_id' }, options);
 
   return {
     list: async (options) =>
-      (await api.json<ScheduleListResponse>({ method: 'GET', path: TENANT_PATHS.SCHEDULES }, options)).schedules,
+      (
+        await api.json<ScheduleListResponse>(
+          { method: 'GET', path: TENANT_PATHS.SCHEDULES, answerHas: 'schedules' },
+          options,
+        )
+      ).schedules,
     create: async (params, options) => {
       // ⛔ The order is a promise, as for a run: with the caller's idempotency key, other bytes are another request.
       const body = {
@@ -77,9 +101,13 @@ export function createSchedules(api: Transport): Schedules {
         preset: params.preset,
         execution: params.execution,
       } satisfies { readonly [K in keyof Required<ScheduleCreateRequest>]: unknown };
-      return api.json({ method: 'POST', path: TENANT_PATHS.SCHEDULES, body, keyed: true }, options);
+      return api.json(
+        { method: 'POST', path: TENANT_PATHS.SCHEDULES, body, keyed: true, answerHas: 'schedule_id' },
+        options,
+      );
     },
-    get: async (scheduleId, options) => api.json({ method: 'GET', path: pathOf(scheduleId) }, options),
+    get: async (scheduleId, options) =>
+      api.json({ method: 'GET', path: pathOf(scheduleId), answerHas: 'schedule_id' }, options),
     update: async (scheduleId, params, options) => {
       const body = {
         cron: params.cron,
@@ -96,11 +124,12 @@ export function createSchedules(api: Transport): Schedules {
     pause: async (scheduleId, options) => patch(scheduleId, { status: SCHEDULE_STATUS.PAUSED }, options),
     resume: async (scheduleId, options) => patch(scheduleId, { status: SCHEDULE_STATUS.ACTIVE }, options),
     delete: async (scheduleId, options) => {
-      await api.json({ method: 'DELETE', path: pathOf(scheduleId) }, options);
+      await api.json({ method: 'DELETE', path: pathOf(scheduleId), answerHas: null }, options);
     },
     preview: async ({ cron, timezone }, options) => {
       const body = { cron, timezone };
-      return api.json({ method: 'POST', path: TENANT_PATHS.SCHEDULE_PREVIEW, body, effect: 'none' }, options);
+      const path = TENANT_PATHS.SCHEDULE_PREVIEW;
+      return api.json({ method: 'POST', path, body, effect: 'none', answerHas: 'next_fire_times' }, options);
     },
   };
 }

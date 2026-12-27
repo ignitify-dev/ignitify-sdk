@@ -19,7 +19,7 @@ if (run.status === 'COMPLETED') console.log(run.result);
 ```
 
 - **All tenant features:** runs, schedules, tasks, deployments, webhooks, secrets, usage, access control.
-- **Safe repeats:** the SDK repeats a request only when that is safe, and one idempotency key starts one run.
+- **Safe repeats:** the SDK repeats a request only when that is safe, and a repeat with the same idempotency key within 24 hours gives the first run again.
 - **Typed:** strict TypeScript types, and payload and result types from your task's own code.
 - **No run-time dependencies.**
 
@@ -33,7 +33,7 @@ npm install @ignitify/sdk
 
 You need:
 
-- Node.js 22.13 or newer. The package is an ES module; a CommonJS project on this Node.js can `require()` it.
+- Node.js 22.13 or newer. The package is an ES module; a CommonJS project on this Node.js can `require()` it. In TypeScript, a CommonJS project needs `"module": "node20"` or `"nodenext"`.
 - An Ignitify workspace with a deployed task ([docs](https://ignitify.dev/docs)), or a task folder to deploy.
 
 The SDK runs **on a server only**. It refuses to start in a browser, because a key in a web page lets any visitor spend your credits.
@@ -77,7 +77,7 @@ const run = await ignitify.runs.start(
 await saveRunId(user.id, run.run_id);
 ```
 
-Take the idempotency key from the event, never from a random value. The server keeps a key for at least 24 hours. In rare cases a run can still start twice, so write the task so that a second run does no harm.
+Take the idempotency key from the event, never from a random value. The server keeps a key for at least 24 hours: do not send it again after that, because it can then start a second run. In rare cases a run can still start twice, so write the task so that a second run does no harm.
 
 **When the plan's limit is reached,** a start is refused; it does not wait in line. `waitForSlotMs` tries again for some time:
 
@@ -152,13 +152,16 @@ The address and the secret come from `on_finish` in `task.yaml`. More: [Webhooks
 import { Ignitify } from '@ignitify/sdk';
 import { deploy } from '@ignitify/sdk/deploy';
 
-const { accepted, deployment, serving } = await deploy(new Ignitify(), { dir: 'tasks/resize-image' });
-for (const warning of accepted.warnings) console.warn(warning); // for example an excluded .env
+const { deployment, serving } = await deploy(new Ignitify(), {
+  dir: 'tasks/resize-image',
+  onWarning: (warning) => console.warn(warning), // for example a private key in the folder
+});
 if (!serving) throw new Error(`${deployment.resource_id} is built, but another deployment is live`);
 ```
 
 - The folder and its `task.yaml` stay the only definition of a task: also of its schedules, its callback and its webhook.
 - Ignitify builds the code. The CI job needs no build tools and no Docker.
+- Key files such as `*.pem` and `id_rsa` in the folder **are uploaded**, with a warning. List them in `.ignitifyignore` to keep them out.
 - It is safe to run again: equal content is not built twice.
 - The key needs `tasks.read`, `deployments.read` and `deployments.write`; `schedules.write` and `hooks.write` when `task.yaml` declares them.
 
@@ -169,7 +172,7 @@ More: [Deploy from CI](docs/deploying-from-ci.md) (a CI job, the key, what each 
 | Class              | When                                | What to do                                                       |
 | :----------------- | :---------------------------------- | :--------------------------------------------------------------- |
 | `ApiError`         | The API refused the request         | Check `mayHaveApplied`, then `reason`. Never decide on `message` |
-| `ConnectionError`  | No usable answer after the last try | Start a run again only with the same idempotency key             |
+| `ConnectionError`  | No usable answer after the last try | Start a run again only with the same key, within 24 hours        |
 | `WaitTimeoutError` | The wait ended; the run goes on     | Wait again with `error.id`                                       |
 | `BuildFailedError` | A build failed                      | Read `deployment.failure_reason` and `log`                       |
 | `SignatureError`   | A callback is not from Ignitify     | Answer 401                                                       |

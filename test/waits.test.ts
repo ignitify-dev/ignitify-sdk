@@ -123,7 +123,8 @@ describe('runs.startAndWait', () => {
 });
 
 describe('deployments.wait', () => {
-  const deployment = (status: string, failure_reason: string | null = null) => json({ status, failure_reason });
+  const deployment = (status: string, failure_reason: string | null = null) =>
+    json({ id: 'uuid-1', status, failure_reason });
 
   it('gives the READY deployment', async () => {
     const api = script(deployment('BUILDING'), json({}, 503), deployment('READY'));
@@ -131,7 +132,11 @@ describe('deployments.wait', () => {
   });
 
   it('a failed build is an error with the reason and the log', async () => {
-    const api = script(deployment('BUILDING'), deployment('FAILED', 'npm ci failed'), json({ bytes: 'npm ERR!' }));
+    const api = script(
+      deployment('BUILDING'),
+      deployment('FAILED', 'npm ci failed'),
+      json({ deployment_id: 'uuid-1', bytes: 'npm ERR!' }),
+    );
     const error = await errorOf(clientOf(api).deployments.wait('dep_1'));
     expect(error).toBeInstanceOf(BuildFailedError);
     expect(error).toMatchObject({ id: 'dep_1', deployment: { status: 'FAILED' }, log: 'npm ERR!' });

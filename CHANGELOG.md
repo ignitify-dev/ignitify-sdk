@@ -13,7 +13,8 @@ The first version. Nothing is released yet.
 - `task<typeof import(...)>(slug)`: payload and result types from the task's own code.
 - `schedules`, `hooks`, `secrets`, `tasks`, `deployments`, `vms`, `usage`, `notifications`, `users`, `groups` and `keys`.
 - `signWebhook` and `verifyCallback`: sign a webhook call, and check a callback from Ignitify.
-- `@ignitify/sdk/deploy`: `deploy` and `startDeploy` upload a task folder from a CI job, with no CLI.
-- Safe repeats: a request is repeated only when that does no harm, `Retry-After` is obeyed, and one idempotency key starts one run.
-- Error classes with the `reason` of the API, `mayHaveApplied`, and the `id` of the run or deployment that a wait was on. No error holds a key or a payload.
+- `@ignitify/sdk/deploy`: `deploy` and `startDeploy` upload a task folder from a CI job, with no CLI. `onWarning` gets each warning before anything is sent.
+- Safe repeats: a request is repeated only when that does no harm, `Retry-After` is obeyed, and a repeat with the same idempotency key within 24 hours gives the first run again.
+- Error classes with the `reason` of the API, `mayHaveApplied`, and the `id` of the run or deployment that a wait was on. No error holds a key or a payload. An answer that is not from the API is a `ConnectionError`.
+- A name for every type that a call takes or gives. Optional parameters accept `undefined`, also with `exactOptionalPropertyTypes`.
 - `on_finish`, `schedules` and `webhook` of `task.yaml` are in the types and in the deploy errors.

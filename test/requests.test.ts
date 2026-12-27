@@ -1,7 +1,7 @@
 // What goes out for each method, byte for byte.
 import { describe, expect, it } from 'vitest';
 import type { Ignitify, Run } from '../src/index.js';
-import { clientOf, collect, errorOf, json, run, script, started, useFastClock } from './fake-api.js';
+import { anyAnswer, clientOf, collect, errorOf, json, run, script, started, useFastClock } from './fake-api.js';
 
 useFastClock();
 
@@ -87,7 +87,7 @@ describe('the other calls', () => {
       'no key',
     ],
   ])('%s', async (_name, call, line, body, key) => {
-    const api = script(json({ resource_id: 'run_1' }));
+    const api = script(anyAnswer());
     await call(clientOf(api));
     const [sent] = api.sent;
     expect(`${sent?.method} ${sent?.path}`).toBe(line);

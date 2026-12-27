@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSC = join(REPO, 'node_modules/typescript/bin/tsc');
@@ -78,15 +78,69 @@ const STRICT = {
   target: 'ES2022',
 };
 const TYPE_PROJECTS = {
-  'an ES module and a CommonJS file on Node': {
+  'an ES module and a CommonJS file on Node, module nodenext': {
     compilerOptions: { ...STRICT, module: 'NodeNext', lib: ['ES2023'], types: ['node'] },
+    files: ['typed.mts', 'typed.cts'],
+  },
+  'an ES module and a CommonJS file on Node, module node20': {
+    compilerOptions: { ...STRICT, module: 'Node20', lib: ['ES2023'], types: ['node'] },
     files: ['typed.mts', 'typed.cts'],
   },
   'a bundler, with no types of Node': {
     compilerOptions: { ...STRICT, module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2023', 'DOM'], types: [] },
     files: ['typed.mts'],
   },
+  // Each program wraps the calls of one entry, so the compiler must write every type they take or give. It
+  // fails (TS4023) for a type that the entry does not export: a user could not wrap that call.
+  'a library that wraps every call': {
+    compilerOptions: {
+      ...STRICT,
+      noEmit: false,
+      declaration: true,
+      emitDeclarationOnly: true,
+      outDir: 'types',
+      module: 'NodeNext',
+      lib: ['ES2023'],
+      types: ['node'],
+    },
+    files: ['wrap-main.mts', 'wrap-deploy.mts'],
+  },
 };
+
+/** A function of the user around a call: the compiler writes its types in full, not `typeof deploy`. */
+const WRAP = 'const wrap = <A extends unknown[], R>(call: (...args: A) => R) => (...args: A): R => call(...args);';
+
+const isClass = (value) => /^class\b/.test(Function.prototype.toString.call(value));
+const functionsOf = (object) => Object.keys(object).filter((name) => typeof object[name] === 'function');
+
+/** Programs that export every call of the package, read from the package itself: a new call is in them at once. */
+async function wrapPrograms(installed) {
+  const load = (path) => import(pathToFileURL(join(installed, path)).href);
+  const [main, deploy] = await Promise.all([load('dist/index.js'), load('dist/deploy/index.js')]);
+  const client = new main.Ignitify({ apiKey: 'test-key' });
+  const plain = (entry) => functionsOf(entry).filter((name) => !isClass(entry[name]));
+  const methods = [
+    ...Object.getOwnPropertyNames(main.Ignitify.prototype)
+      .filter((name) => name !== 'constructor')
+      .map((name) => `client.${name}`),
+    ...Object.keys(client).flatMap((name) => functionsOf(client[name]).map((method) => `client.${name}.${method}`)),
+    ...functionsOf(client.task('t')).map((method) => `task.${method}`),
+  ];
+  const wrapped = (calls) => calls.map((call, i) => `export const call${i} = wrap(${call});`);
+  const program = (names, from, setup, calls) =>
+    [`import { ${names.join(', ')} } from '${from}';`, WRAP, ...setup, ...wrapped(calls)].join('\n');
+  const setup = ['const client = new Ignitify();', "const task = client.task<TaskModule>('t');"];
+  return {
+    calls: methods.length + plain(main).length + plain(deploy).length,
+    files: {
+      'wrap-main.mts': program(['Ignitify', 'type TaskModule', ...plain(main)], '@ignitify/sdk', setup, [
+        ...methods,
+        ...plain(main),
+      ]),
+      'wrap-deploy.mts': program(plain(deploy), '@ignitify/sdk/deploy', [], plain(deploy)),
+    },
+  };
+}
 
 function fail(what) {
   throw new Error(what);
@@ -149,12 +203,15 @@ try {
   mkdirSync(join(app, 'node_modules/@types'), { recursive: true });
   for (const name of ['@types/node', 'undici-types'])
     symlinkSync(join(REPO, 'node_modules', name), join(app, 'node_modules', name));
-  for (const name of ['typed.mts', 'typed.cts']) writeFileSync(join(app, name), TYPED_USE);
+  const wrap = await wrapPrograms(installed);
+  const typed = { 'typed.mts': TYPED_USE, 'typed.cts': TYPED_USE, ...wrap.files };
+  for (const [name, text] of Object.entries(typed)) writeFileSync(join(app, name), text);
   for (const [name, project] of Object.entries(TYPE_PROJECTS)) {
     writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(project));
     run(process.execPath, [TSC, '-p', 'tsconfig.json'], app);
     console.log(`types: ${name}`);
   }
+  console.log(`${wrap.calls} calls have only types that a user can name`);
   const kb = (bytes) => `${Math.round(bytes / 1000)} kB`;
   console.log(
     `${packed.filename}: ${files.length} files, ${kb(packed.size)} packed, ${kb(packed.unpackedSize)} unpacked`,

@@ -23,17 +23,29 @@ export interface Tasks {
 export function createTasks(api: Transport): Tasks {
   return {
     create: async ({ slug }, options) =>
-      api.json({ method: 'POST', path: TENANT_PATHS.TASKS, body: { slug }, keyed: true }, options),
+      api.json(
+        { method: 'POST', path: TENANT_PATHS.TASKS, body: { slug }, keyed: true, answerHas: 'task_id' },
+        options,
+      ),
     get: async (task, options) =>
-      api.json({ method: 'GET', path: TENANT_PATHS.TASK_BY_ID(pathPart('task', task)) }, options),
+      api.json({ method: 'GET', path: TENANT_PATHS.TASK_BY_ID(pathPart('task', task)), answerHas: 'id' }, options),
     list: (params = {}, options) =>
       rowList(params, async (query) => {
-        const page = await api.json<TaskListResponse>({ method: 'GET', path: TENANT_PATHS.TASKS, query }, options);
+        const page = await api.json<TaskListResponse>(
+          { method: 'GET', path: TENANT_PATHS.TASKS, query, answerHas: 'tasks' },
+          options,
+        );
         return page.tasks;
       }),
     deletionPreview: async (task, options) =>
-      api.json({ method: 'GET', path: TENANT_PATHS.TASK_DELETION_PREVIEW(pathPart('task', task)) }, options),
+      api.json(
+        { method: 'GET', path: TENANT_PATHS.TASK_DELETION_PREVIEW(pathPart('task', task)), answerHas: 'task_id' },
+        options,
+      ),
     delete: async (task, options) =>
-      api.json({ method: 'DELETE', path: TENANT_PATHS.TASK_BY_ID(pathPart('task', task)) }, options),
+      api.json(
+        { method: 'DELETE', path: TENANT_PATHS.TASK_BY_ID(pathPart('task', task)), answerHas: 'deleted' },
+        options,
+      ),
   };
 }

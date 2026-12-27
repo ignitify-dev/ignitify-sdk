@@ -9,8 +9,12 @@ const ignitify = new Ignitify();
 /** `true`: this code is live. A CI job sets its exit code from it. */
 export async function release(dir: string): Promise<boolean> {
   try {
-    const { accepted, deployment, serving } = await deploy(ignitify, { dir, createTask: true });
-    for (const warning of accepted.warnings) console.warn(warning);
+    const { accepted, deployment, serving } = await deploy(ignitify, {
+      dir,
+      createTask: true,
+      // Before the upload: a file that stays out, or a private key that goes in. A failed build does not hide it.
+      onWarning: (warning) => console.warn(warning),
+    });
     console.info(`${deployment.task_slug} ${deployment.resource_id} ${accepted.reused ? 'reused' : 'built'}`);
     // Another CI job ended its build later, or this code was built before. Which one do you want?
     if (!serving) console.error('Another deployment serves this task: this code is not live.');

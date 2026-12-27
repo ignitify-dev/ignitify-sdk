@@ -26,10 +26,11 @@ const MS_PER_SECOND = 1_000;
 /** The part of a try that a long poll leaves for the answer itself. */
 const LONG_POLL_MARGIN_MS = 5_000;
 
-const pageCall = (runId: string, cursor: string | null, waitSec = 0): ApiCall => ({
+const pageCall = (runId: string, cursor: string | null, waitSec = 0): ApiCall<RunTimelineResponse> => ({
   method: 'GET',
   path: TENANT_PATHS.RUN_TIMELINE(runId),
   query: { [OBS_QUERY.CURSOR]: cursor ?? undefined, [OBS_QUERY.WAIT_SEC]: waitSec > 0 ? String(waitSec) : undefined },
+  answerHas: 'run',
 });
 
 /** Each event once. With a watch it goes on until the timeline is complete; the watch starts with the first read. */

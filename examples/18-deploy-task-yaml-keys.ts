@@ -14,8 +14,8 @@ export async function release(secrets: { readonly callback: string; readonly web
   await ignitify.secrets.set({ name: 'WEBHOOK_SECRET', value: secrets.webhook });
 
   // The schedules and the webhook change only when the build is READY. A failed build throws and changes neither.
-  const { accepted, serving } = await deploy(ignitify, { dir: `tasks/${TASK}` });
-  for (const warning of accepted.warnings) console.warn(warning);
+  const onWarning = (warning: string): void => console.warn(warning);
+  const { serving } = await deploy(ignitify, { dir: `tasks/${TASK}`, onWarning });
   if (!serving) throw new Error('another deployment serves this task');
 
   for (const schedule of await ignitify.schedules.list()) {

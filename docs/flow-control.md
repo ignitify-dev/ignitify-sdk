@@ -37,9 +37,9 @@ export async function onRunEnded(event: CallbackEvent): Promise<void> {
 - The order of runs is not strict. When the order counts, start the next run after the end of the one before.
 - All calls of a workspace share one rate. For many runs, use the [callback](webhooks-and-callbacks.md) and not many waits.
 - A payload has a size limit: `limits.max_payload_bytes` of `whoami`. Pass the key of a file in your storage, not the file.
-- An idempotency key works for at least 24 hours. For a longer window, keep your own record.
+- An idempotency key works for at least 24 hours. After that it can start a second run, so for a longer window keep your own record.
 
-For work that must never be lost, keep your own list of it, and start again from the list with the same idempotency key.
+For work that must never be lost, keep your own list of it, and start again from the list with the same idempotency key. After 24 hours, [look for the run first](idempotency-and-retries.md#when-the-key-stays-in-progress).
 
 ## More
 

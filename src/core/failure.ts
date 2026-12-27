@@ -42,6 +42,17 @@ const AFTER_CONNECT: ReadonlySet<unknown> = new Set(['read', 'write', 'send']);
 
 const HTTP = { REQUEST_TIMEOUT: 408, SERVER_ERROR: 500, UNAVAILABLE: 503 } as const;
 
+/** A 2xx answer that is not from the API, for example the page of a proxy. */
+export class ForeignAnswerError extends Error {}
+
+/** Throws for an answer without the field that each answer of its call has: a text that is not empty, a list or an object, or `null` where the call allows it. */
+export function checkAnswer(data: unknown, field: string, mayBeNull: boolean): void {
+  const value = isRecord(data) ? data[field] : undefined;
+  if (value === null && mayBeNull) return;
+  if (typeof value === 'string' ? value !== '' : typeof value === 'object' && value !== null) return;
+  throw new ForeignAnswerError(`the answer has no ${field}, so it is not from the API`);
+}
+
 /** Read the error of one try. */
 export function failureOf(error: unknown, nowMs: number): Failure {
   if (error instanceof HttpError) {
@@ -58,6 +69,7 @@ export function failureOf(error: unknown, nowMs: number): Failure {
   }
   if (error instanceof RequestTimeoutError) return { kind: 'lost', detail: 'the time limit of one try' };
   if (error instanceof SyntaxError) return { kind: 'lost', detail: 'the answer is not JSON' };
+  if (error instanceof ForeignAnswerError) return { kind: 'lost', detail: error.message };
   const word = errorWord(error);
   const notSent = NOT_SENT_CODES.has(word) && !AFTER_CONNECT.has(systemCall(error));
   return { kind: notSent ? 'not-sent' : 'lost', detail: word };

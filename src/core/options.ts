@@ -29,7 +29,7 @@ export interface ClientOptions {
 export interface CallOptions {
   /**
    * Stops this call on the client. It never stops work on the server: after an abort of a start, the run may exist.
-   * Start it again only with the same `idempotencyKey`.
+   * Start it again only with the same `idempotencyKey`, within 24 hours.
    */
   readonly signal?: AbortSignal | undefined;
   /** The limit of ONE try. */
@@ -41,7 +41,9 @@ export interface IdempotentOptions extends CallOptions {
    * 8 to 255 characters of `A-Za-z0-9._:-`. Kept by the server for at least 24 hours. The same key with
    * the same parameters gives the first answer again; with other parameters, 422 `idempotency-key-reused`.
    * Default: a random key for this one call, which protects the SDK's own retries only.
-   * In rare cases a run can still start twice: write the task so that this does no harm.
+   *
+   * Do not send a key again after 24 hours: it can start a second run. In rare cases a run can still start
+   * twice before that: write the task so that this does no harm.
    */
   readonly idempotencyKey?: string | undefined;
 }

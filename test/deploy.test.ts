@@ -66,6 +66,39 @@ describe('startDeploy', () => {
     expect(error).toMatchObject({ name: 'ConnectionError', mayHaveApplied: true, id: null });
   });
 
+  it('gives each warning before anything is sent, so the caller has it also when the upload is refused', async () => {
+    const { client, sent } = world(refusal(403, 'permission-denied'));
+    const warned: string[] = [];
+    const onWarning = (warning: string): void => {
+      expect(sent).toEqual([]);
+      warned.push(warning);
+    };
+    const dir = nodeTask({ '.env': 'A=1', 'server.pem': 'x' });
+    expect(await errorOf(startDeploy(client, { dir, onWarning }))).toMatchObject({ reason: 'permission-denied' });
+    expect(warned).toEqual([expect.stringContaining('.env'), expect.stringContaining('server.pem')]);
+  });
+
+  it('sends nothing when onWarning throws', async () => {
+    const { client, sent } = world(task(), accepted());
+    const mine = new Error('no key files');
+    const onWarning = (): never => {
+      throw mine;
+    };
+    expect(await errorOf(startDeploy(client, { dir: nodeTask({ 'server.pem': 'x' }), onWarning }))).toBe(mine);
+    expect(sent).toEqual([]);
+  });
+
+  it('waits for onWarning, so an answer that comes later can also stop the upload', async () => {
+    const { client, sent } = world(task(), accepted());
+    const mine = new Error('a person said no');
+    const onWarning = async (): Promise<void> => {
+      await Promise.resolve();
+      throw mine;
+    };
+    expect(await errorOf(startDeploy(client, { dir: nodeTask({ 'server.pem': 'x' }), onWarning }))).toBe(mine);
+    expect(sent).toEqual([]);
+  });
+
   it('never sends an idempotency key: the server would not see a changed upload', async () => {
     const { client, sent } = world(task(), accepted());
     await settle(startDeploy(client, { dir: nodeTask() }));
@@ -88,7 +121,7 @@ describe('startDeploy', () => {
 
   it('gives an upload five minutes for one try, and obeys a limit of the caller', async () => {
     const limits = vi.spyOn(AbortSignal, 'timeout');
-    const { client } = world(task(), accepted());
+    const { client } = world(task(), accepted(), task(), accepted());
     await settle(startDeploy(client, { dir: nodeTask() }));
     await settle(startDeploy(client, { dir: nodeTask() }, { timeoutMs: 1_000 }));
     expect(limits.mock.calls.flat()).toEqual([120_000, 300_000, 1_000, 1_000]);
@@ -219,6 +252,17 @@ describe('deploy', () => {
     ]);
   });
 
+  it.each<[string, Step[], string]>([
+    ['a failed build', [deployment('FAILED'), refusal(410, 'no-file')], 'BuildFailedError'],
+    ['a build that takes too long', [deployment('BUILDING')], 'WaitTimeoutError'],
+  ])('%s: the caller had the warnings', async (_name, steps, name) => {
+    const { client } = world(task(), accepted(), ...steps);
+    const onWarning = vi.fn();
+    const work = deploy(client, { dir: nodeTask({ 'server.pem': 'x' }), onWarning }, { maxWaitMs: 5_000 });
+    expect(await errorOf(work)).toMatchObject({ name });
+    expect(onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('server.pem'));
+  });
+
   it('says when another deployment is the live one', async () => {
     const { client } = world(task(), accepted(), deployment('READY'), deployment('READY', { id: 'uuid-2' }));
     expect(await settle(deploy(client, { dir: nodeTask() }))).toMatchObject({ serving: false });
@@ -276,7 +320,12 @@ describe('a refusal of what task.yaml declares', () => {
 
   it('a build that ends FAILED at the plan limit', async () => {
     const why = 'webhook quota exceeded: the webhook in task.yaml would bring you over the tier limit of 1';
-    const { client } = world(task(), accepted(), deployment('FAILED', { failure_reason: why }), json({ bytes: 'log' }));
+    const { client } = world(
+      task(),
+      accepted(),
+      deployment('FAILED', { failure_reason: why }),
+      json({ deployment_id: 'uuid-1', bytes: 'log' }),
+    );
     const error = await errorOf(deploy(client, { dir: nodeTask() }));
     expect(error).toBeInstanceOf(BuildFailedError);
     expect(error).toMatchObject({ id: 'dep_1', deployment: { failure_reason: why }, log: 'log' });

@@ -15,10 +15,11 @@ import { hasReason } from '../core/failure.js';
 import type { ApiCall, Transport, TryOptions } from '../http.js';
 import type { Watch } from '../watch.js';
 
-const pageCall = (runId: string, offset: number): ApiCall => ({
+const pageCall = (runId: string, offset: number): ApiCall<RunOutputResponse> => ({
   method: 'GET',
   path: TENANT_PATHS.RUN_LOGS(runId),
   query: { [OBS_QUERY.FROM_OFFSET]: String(offset) },
+  answerHas: 'run_id',
 });
 
 /** The page at its place, or an error for an answer that names no usable next offset. */
@@ -67,7 +68,7 @@ export async function* followOutput(
 ): AsyncGenerator<RunOutputResponse> {
   const watch = startWatch();
   const readRun = (limits: TryOptions): Promise<RunWire> =>
-    api.once<RunWire>({ method: 'GET', path: TENANT_PATHS.RUN_BY_ID(runId) }, limits);
+    api.once<RunWire>({ method: 'GET', path: TENANT_PATHS.RUN_BY_ID(runId), answerHas: 'resource_id' }, limits);
 
   async function round(limits: TryOptions, vmId: string | null, from: number): Promise<Round> {
     let page: RunOutputResponse | null = null;

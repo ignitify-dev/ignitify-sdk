@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, ConnectionError } from '../src/index.js';
+import { ApiError, ConnectionError, type Ignitify } from '../src/index.js';
 import {
+  anyAnswer,
   clientOf,
+  collect,
   errorOf,
   json,
   refusal,
@@ -38,7 +40,7 @@ describe('the tries of one call', () => {
   });
 
   it('wait as long as the server asks', async () => {
-    const api = script(refusal(429, 'rate-limited', { 'retry-after': '7' }), json({ name: 'w' }));
+    const api = script(refusal(429, 'rate-limited', { 'retry-after': '7' }), json({ tenant_id: 't' }));
     await settle(clientOf(api).whoami());
     expect((api.sent[1]?.at ?? 0) - (api.sent[0]?.at ?? 0)).toBe(7_000);
   });
@@ -127,6 +129,53 @@ describe('a 2xx with no id', () => {
     expect(await errorOf(runs.start(START))).toMatchObject(lost);
     expect(await errorOf(runs.startAndWait(START))).toMatchObject(lost);
     expect(await errorOf(runs.schedule({ ...START, at }))).toMatchObject(lost);
+  });
+});
+
+describe('a 2xx that is not from the API', () => {
+  it.each<[string, (i: Ignitify) => Promise<unknown>]>([
+    ['whoami', (i) => i.whoami()],
+    ['a read', (i) => i.tasks.get('t')],
+    ['a create', (i) => i.hooks.create('t')],
+    ['a delete with an answer', (i) => i.tasks.delete('t')],
+    ['a callback that is set', (i) => i.deployments.setNotify('d', { url: 'https://app.example.com', secret: 's' })],
+    ['a callback that is cleared', (i) => i.deployments.setNotify('d', { url: null })],
+    ['a secret', (i) => i.secrets.set({ name: 'N', value: 'v' })],
+    ['a secret that is deleted', (i) => i.secrets.delete('N')],
+    ['a hook that is deleted', (i) => i.hooks.delete('hook_1')],
+    ['a run that is deleted', (i) => i.runs.delete('run_1')],
+    ['a plain list', (i) => i.secrets.list()],
+    ['a page', (i) => i.usage.lines().page()],
+    ['all rows', (i) => collect(i.runs.list())],
+    ['all rows of another kind', (i) => collect(i.vms.list())],
+    ['the output', (i) => collect(i.runs.logs('run_1'))],
+    ['the output, followed', (i) => collect(i.runs.logs('run_1', { follow: true }))],
+    ['the timeline', (i) => collect(i.runs.timeline('run_1'))],
+    ['the end cause', (i) => i.runs.endCause('run_1')],
+    ['a build', (i) => i.deployments.wait('dep_1')],
+  ])('%s: a ConnectionError', async (_name, call) => {
+    for (const text of ['', '{}', 'null', '[]', '{"status":"ok"}', '<html>']) {
+      expect(await errorOf(call(clientOf(script(new Response(text)))))).toBeInstanceOf(ConnectionError);
+    }
+  });
+
+  it('`null` is a good answer only for a callback that is cleared', async () => {
+    const { deployments } = clientOf(script(json({ notify_url: null })));
+    expect(await deployments.setNotify('d', { url: null })).toEqual({ notify_url: null });
+    const set = deployments.setNotify('d', { url: 'https://app.example.com', secret: 's' });
+    expect(await errorOf(set)).toBeInstanceOf(ConnectionError);
+  });
+
+  it('says what is missing, and a read that is safe twice goes again', async () => {
+    const api = script(json({}));
+    const error = await errorOf(clientOf(api).whoami());
+    expect(error).toMatchObject({
+      message: expect.stringContaining('no tenant_id, so it is not from the API') as string,
+    });
+    expect(api.sent).toHaveLength(3);
+    expect(await settle(clientOf(script(json({}), anyAnswer())).whoami())).toMatchObject({
+      tenant_id: 'the tenant_id',
+    });
   });
 });
 

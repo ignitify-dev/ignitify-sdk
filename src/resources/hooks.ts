@@ -30,18 +30,22 @@ export function createHooks(api: Transport): Hooks {
   return {
     create: async (task, options) => {
       const path = TENANT_PATHS.TASK_HOOKS(pathPart('task', task));
-      return withUrl(await api.json<HookCreateResponse>({ method: 'POST', path, keyed: true }, options));
+      return withUrl(
+        await api.json<HookCreateResponse>({ method: 'POST', path, keyed: true, answerHas: 'hook_id' }, options),
+      );
     },
     list: (task, params = {}, options) => {
       const path = TENANT_PATHS.TASK_HOOKS(pathPart('task', task));
       return rowList(params, async (query) => {
-        const page = await api.json<HookListResponse>({ method: 'GET', path, query }, options);
+        const page = await api.json<HookListResponse>({ method: 'GET', path, query, answerHas: 'hooks' }, options);
         return page.hooks.map(withUrl);
       });
     },
-    get: async (hookId, options) => withUrl(await api.json<HookWire>({ method: 'GET', path: pathOf(hookId) }, options)),
+    get: async (hookId, options) =>
+      withUrl(await api.json<HookWire>({ method: 'GET', path: pathOf(hookId), answerHas: 'hook_id' }, options)),
     delete: async (hookId, options) => {
-      await api.json({ method: 'DELETE', path: pathOf(hookId) }, options);
+      const call = { method: 'DELETE', path: pathOf(hookId), answerHas: 'deleted' } as const;
+      await api.json<{ readonly deleted: unknown }>(call, options);
     },
   };
 }

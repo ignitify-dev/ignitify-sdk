@@ -29,16 +29,23 @@ export function createSecrets(api: Transport): Secrets {
 
   return {
     set: async ({ name, value }, { ifAbsent = false, ...options } = {}) => {
-      const call = { method: 'POST', path: TENANT_PATHS.SECRETS, body: { name, value }, effect: 'same' } as const;
+      const call = {
+        method: 'POST',
+        path: TENANT_PATHS.SECRETS,
+        body: { name, value },
+        effect: 'same',
+        answerHas: 'name',
+      } as const;
       // Without a key, a repeat after a lost answer would find our own value and answer "exists".
       const onlyNew = { headers: { [IF_NONE_MATCH_HEADER]: IF_NONE_MATCH_ANY }, keyed: true };
-      await api.json(ifAbsent ? { ...call, ...onlyNew } : call, options);
+      await api.json<{ readonly name: string }>(ifAbsent ? { ...call, ...onlyNew } : call, options);
     },
     list: async (options) =>
-      (await api.json<SecretListResponse>({ method: 'GET', path: TENANT_PATHS.SECRETS }, options)).secrets,
-    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name) }, options),
+      (await api.json<SecretListResponse>({ method: 'GET', path: TENANT_PATHS.SECRETS, answerHas: 'secrets' }, options))
+        .secrets,
+    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name), answerHas: 'updated_at' }, options),
     delete: async (name, options) => {
-      await api.json({ method: 'DELETE', path: pathOf(name) }, options);
+      await api.json<{ readonly name: string }>({ method: 'DELETE', path: pathOf(name), answerHas: 'name' }, options);
     },
   };
 }

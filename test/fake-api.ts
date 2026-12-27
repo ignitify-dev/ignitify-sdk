@@ -54,6 +54,41 @@ export const json = (body: unknown, status = 200, headers: Record<string, string
 export const refusal = (status: number, reason: string, headers: Record<string, string> = {}): Response =>
   json({ error: `text of ${reason}`, reason }, status, { 'x-correlation-id': 'trace-1', ...headers });
 
+/** An answer that fits every call: it has the field by which each one knows the API. */
+export const anyAnswer = (more: Record<string, unknown> = {}, status = 200): Response => {
+  const ids = [
+    'tenant_id',
+    'resource_id',
+    'id',
+    'task_id',
+    'deployment_id',
+    'vm_id',
+    'hook_id',
+    'schedule_id',
+    'run_id',
+  ];
+  const texts = ['name', 'updated_at', 'removed', 'revoked', 'notify_url'];
+  const lists = ['tasks', 'deployments', 'runs', 'vms', 'hooks', 'schedules', 'secrets', 'users', 'groups', 'keys'];
+  const parts = ['lines', 'items', 'totals', 'series', 'advice', 'next_fire_times', 'events', 'tail'];
+  return json(
+    {
+      ...Object.fromEntries([...ids, ...texts].map((name) => [name, `the ${name}`])),
+      ...Object.fromEntries([...lists, ...parts].map((name) => [name, []])),
+      cancelled: {},
+      deleted: {},
+      by_class: {},
+      run: { status: 'COMPLETED' },
+      next_cursor: null,
+      cursor: null,
+      complete: true,
+      bytes: '',
+      next_offset: 0,
+      ...more,
+    },
+    status,
+  );
+};
+
 /** What `fetch` throws when no connection was made, and when a connection broke. */
 export const refused = (): Error => new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
 export const reset = (): Error => new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });

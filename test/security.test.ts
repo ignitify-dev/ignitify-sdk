@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transportOf } from '../src/client.js';
 import { ApiError, Ignitify } from '../src/index.js';
-import { clientOf, errorOf, json, refusal, reset, script, useFastClock } from './fake-api.js';
+import { anyAnswer, clientOf, errorOf, refusal, reset, script, useFastClock } from './fake-api.js';
 
 const MARK = 'MARKED-SECRET';
 /** All text that a log can show of a value: its fields, hidden ones too, and each cause. */
@@ -65,7 +65,7 @@ describe('where the key goes', () => {
   it('to the production address by default, and an environment variable cannot change that', async () => {
     vi.stubEnv('IGNITIFY_API_URL', 'https://evil.example.com');
     vi.stubEnv('IGNITIFY_BASE_URL', 'https://evil.example.com');
-    const api = script(json({}));
+    const api = script(anyAnswer());
     await new Ignitify({ fetch: api.fetch }).whoami();
     expect(api.sent[0]?.url).toBe('https://api.ignitify.dev/whoami');
     expect(api.sent[0]?.headers.get('authorization')).toBe('Bearer test-key');
@@ -82,7 +82,7 @@ describe('where the key goes', () => {
   });
 
   it('a base address may have a path and a slash at the end', async () => {
-    const api = script(json({}));
+    const api = script(anyAnswer());
     await clientOf(api, { baseUrl: 'https://proxy.example.com/ignitify/' }).whoami();
     expect(api.sent[0]?.url).toBe('https://proxy.example.com/ignitify/whoami');
   });
@@ -116,7 +116,7 @@ describe('a redirect', () => {
   });
 
   it('every request says so, a read of a wait too', async () => {
-    const api = script(json({ resource_id: 'run_1', status: 'COMPLETED' }));
+    const api = script(anyAnswer({ status: 'COMPLETED' }));
     const ignitify = clientOf(api);
     await ignitify.whoami();
     await ignitify.runs.wait('run_1');

@@ -29,7 +29,7 @@ Each class extends `IgnitifyError`.
 
 Two more things can be thrown:
 
-- A `TypeError` for a wrong option, before anything is sent.
+- A `TypeError` for a wrong option, before anything is sent. An answer that is not from the API, for example the page of a proxy, is a `ConnectionError`.
 - The reason of your own `signal`, when you abort a call.
 
 A run that failed is not an error: see [Runs and waiting](runs-and-waiting.md#wait).
@@ -41,15 +41,16 @@ A run that failed is not an error: see [Runs and waiting](runs-and-waiting.md#wa
 - A newer server can send a reason that your version does not know. Keep a `default` branch.
 - Check `mayHaveApplied` first. When it is `true`, the work may be done although the last answer is a refusal. See [Was the work done?](idempotency-and-retries.md#was-the-work-done)
 
-| `reason`                                 | What to do                                                        |
-| :--------------------------------------- | :---------------------------------------------------------------- |
-| `key-invalid`                            | Check the key of the process                                      |
-| `permission-denied`                      | Give the key the permission in `body.needed`                      |
-| `no-ready-deployment`                    | Deploy the task, or wait for its build                            |
-| `concurrent-run-quota`, `run-unit-quota` | Try later, or set `waitForSlotMs`                                 |
-| `run-rate-quota`, `rate-limited`         | Try again after `retryAfterMs`                                    |
-| `credit-exhausted`, `no-credit-yet`      | Tell the owner of the workspace                                   |
-| `idempotency-key-reused`                 | The parameters changed: this is another event, so use its own key |
+| `reason`                                 | What to do                                                                                                                                                                     |
+| :--------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key-invalid`                            | Check the key of the process                                                                                                                                                   |
+| `permission-denied`                      | Give the key the permission in `body.needed`                                                                                                                                   |
+| `no-ready-deployment`                    | Deploy the task, or wait for its build                                                                                                                                         |
+| `concurrent-run-quota`, `run-unit-quota` | Try later, or set `waitForSlotMs`                                                                                                                                              |
+| `run-rate-quota`, `rate-limited`         | Try again after `retryAfterMs`                                                                                                                                                 |
+| `credit-exhausted`, `no-credit-yet`      | Tell the owner of the workspace                                                                                                                                                |
+| `idempotency-in-progress`                | The first request with this key is not finished: try again with the same key. If it stays, [look for the run first](idempotency-and-retries.md#when-the-key-stays-in-progress) |
+| `idempotency-key-reused`                 | The parameters changed: this is another event, so use its own key                                                                                                              |
 
 ## The id in an error
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signWebhook } from '../src/index.js';
 import {
+  anyAnswer,
   errorOf,
   json,
   refusal,
@@ -36,9 +37,9 @@ const calls = (): string[] => api.sent.map((s) => `${s.method} ${s.path}`);
 describe('01 client setup', async () => {
   const { assertCanRun, clientWithKey } = await import('../examples/01-client-setup.js');
   it('checks the permission of the key', async () => {
-    answers(json({ name: 'w', access: { permissions: ['runs.write'] } }));
+    answers(anyAnswer({ access: { permissions: ['runs.write'] } }));
     await assertCanRun();
-    answers(json({ name: 'w', access: { permissions: ['runs.read'] } }));
+    answers(anyAnswer({ access: { permissions: ['runs.read'] } }));
     expect(await errorOf(assertCanRun())).toMatchObject({
       message: expect.stringContaining('no runs.write') as string,
     });
@@ -150,7 +151,7 @@ describe('08 logs', async () => {
     answers((sent) => {
       if (!sent.path.includes('/logs')) return json(run('COMPLETED', { vm_id: vm }));
       const from = Number(new URL(sent.url).searchParams.get('from_offset'));
-      return json({ bytes: text.slice(from), next_offset: text.length, truncated: false });
+      return json({ run_id: 'run_1', bytes: text.slice(from), next_offset: text.length, truncated: false });
     });
   it('prints the output until the run ended', async () => {
     const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -180,7 +181,7 @@ describe('09 timeline', async () => {
     await settle(printTimeline('run_1'));
     expect(console.info).toHaveBeenCalledWith('now', 'Run failed');
     expect(await settle(explainEnd('run_1'))).toBe('a time or plan limit ended it: the deadline of 60 s');
-    answers(json({ by_class: { task: 1, limit: 0, platform: 0 }, top_tasks: [{ task_name: 't', failures: 1 }] }));
+    answers(anyAnswer({ by_class: { task: 1, limit: 0, platform: 0 }, top_tasks: [{ task_name: 't', failures: 1 }] }));
     expect(await settle(failuresThisWeek())).toEqual(['t: 1']);
   });
 });
@@ -220,7 +221,7 @@ describe('11 one-time schedule', async () => {
 describe('12 recurring schedules', async () => {
   const example = await import('../examples/12-recurring-schedules.js');
   it('looks, then creates with a key of the subscription', async () => {
-    answers(json({ next_fire_times: ['monday'] }), json({ schedule_id: 'sched_1' }, 201));
+    answers(anyAnswer({ next_fire_times: ['monday'] }), json({ schedule_id: 'sched_1' }, 201));
     const customer = { id: 'c1', subscription_id: 'sub-7', timezone: 'Europe/Stockholm' };
     expect(await settle(example.createWeeklyReport(customer))).toBe('sched_1');
     expect(calls()).toEqual(['POST /schedules/preview', 'POST /schedules']);
@@ -231,7 +232,7 @@ describe('12 recurring schedules', async () => {
     expect(await errorOf(example.moveToNineOClock('sched_1'))).toMatchObject({
       message: 'change this schedule in task.yaml and deploy',
     });
-    answers(json({ next_fire_times: ['monday'] }));
+    answers(anyAnswer({ next_fire_times: ['monday'] }));
     await settle(example.setSuspended('sched_1', true));
     await settle(example.setSuspended('sched_1', false));
     expect(api.sent.map((s) => s.body)).toEqual(['{"status":"paused"}', '{"status":"active"}']);
@@ -251,7 +252,7 @@ describe('13 webhook create', async () => {
     expect(store).toHaveBeenCalledWith({ url: 'https://api.ignitify.dev/hooks/trigger/h1', secret: 's' });
   });
   it('deletes a webhook whose secret is lost', async () => {
-    answers(created(null), json({}));
+    answers(created(null), anyAnswer());
     expect(await errorOf(createWebhook('t', async () => undefined))).toMatchObject({
       message: expect.stringContaining('lost') as string,
     });
@@ -264,7 +265,7 @@ describe('13 webhook create', async () => {
       { id: '1', hook_id: 'h1', resource_id: 'hook_1', secret_name: null },
       { id: '2', hook_id: 'h2', resource_id: 'hook_2', secret_name: 'WEBHOOK_SECRET' },
     ];
-    answers(json({ hooks: rows }), json({}));
+    answers(json({ hooks: rows }), anyAnswer());
     await settle(deleteHandMadeWebhooks('t'));
     expect(calls()).toEqual(['GET /tasks/t/hooks', 'DELETE /hooks/hook_1']);
   });
@@ -319,7 +320,7 @@ describe('15 callback receive', async () => {
     expect(api.sent).toHaveLength(0);
   });
   it('sets the callback of the deployment that serves', async () => {
-    answers(json({ resource_id: 'dep_1' }), json({}));
+    answers(anyAnswer({ resource_id: 'dep_1' }));
     await settle(setCallback('t', 'https://app.example.com/ignitify'));
     expect(calls()).toEqual(['GET /tasks/t/deployments/current', 'PUT /deployments/dep_1/notify']);
   });
@@ -328,7 +329,7 @@ describe('15 callback receive', async () => {
 describe('16 secrets', async () => {
   const { lastChanged, missingSecrets, remove, rotate, setOnce } = await import('../examples/16-secrets.js');
   it('sets, looks and removes', async () => {
-    answers(json({}, 201));
+    answers(anyAnswer({}, 201));
     await settle(rotate('N', 'v'));
     expect(await settle(setOnce('N', 'v'))).toBe(true);
     expect(api.sent.map((s) => s.headers.get('if-none-match'))).toEqual([null, '*']);
@@ -336,7 +337,7 @@ describe('16 secrets', async () => {
     expect(await settle(setOnce('N', 'v'))).toBe(false);
     answers(json({ secrets: [{ name: 'A' }] }));
     expect(await settle(missingSecrets(['A', 'B']))).toEqual(['B']);
-    answers(json({ name: 'N', updated_at: 'now' }), refusal(404, 'secret-not-found'), json({}));
+    answers(anyAnswer({ updated_at: 'now' }), refusal(404, 'secret-not-found'), anyAnswer());
     expect(await settle(lastChanged('N'))).toBe('now');
     expect(await settle(lastChanged('N'))).toBeNull();
     await settle(remove('N'));
@@ -363,7 +364,7 @@ describe('17 deploy from CI', async () => {
     expect(await settle(release(taskFolder({ files: {} })))).toBe(false);
     expect(console.error).toHaveBeenLastCalledWith(expect.stringContaining('no task.yaml'));
     const dir = taskFolder({ files: NODE_TASK });
-    answers(task, accepted, built('FAILED'), json({ bytes: 'the log' }));
+    answers(task, accepted, built('FAILED'), anyAnswer({ bytes: 'the log' }));
     expect(await settle(release(dir))).toBe(false);
     expect(console.error).toHaveBeenLastCalledWith('npm ci', 'the log');
     answers(refusal(403, 'permission-denied'));
@@ -382,7 +383,7 @@ describe('18 deploy with the keys of task.yaml', async () => {
   const { release, webhookAddress } = await import('../examples/18-deploy-task-yaml-keys.js');
   const world = (current: string): void =>
     answers(({ method, path }) => {
-      if (path === '/secrets') return json({}, 201);
+      if (path === '/secrets') return anyAnswer({}, 201);
       if (path === '/schedules') {
         const row = { kind: 'cron', task_name: 'nightly-aggregate', status: 'active', next_fire_at: '03:00' };
         return json({ schedules: [{ ...row, name: 'nightly' }, { ...row, task_name: 'other' }, { kind: 'once' }] });
@@ -423,7 +424,7 @@ describe('19 deployments', async () => {
   it('reads builds and advice', async () => {
     answers(json({ deployments: [row('1'), row('2', 'FAILED')] }));
     expect(await settle(example.failedBuilds('t'))).toEqual(['dep_2: no reason']);
-    answers(json({ bytes: 'log' }), refusal(410, 'no-file'));
+    answers(anyAnswer({ bytes: 'log' }), refusal(410, 'no-file'));
     expect(await settle(example.buildLog('dep_1'))).toBe('log');
     expect(await settle(example.buildLog('dep_1'))).toBeNull();
     answers(json({ ...row('1'), integrity: 'missing' }));
@@ -468,9 +469,9 @@ describe('20 tasks', async () => {
     expect(await settle(taskExists('a-task'))).toBe(false);
     answers(json({ tasks: [{ id: '1', slug: 'a-task' }] }));
     expect(await settle(allSlugs())).toEqual(['a-task']);
-    answers(json({ live_runs: [{}] }));
+    answers(anyAnswer({ live_runs: [{}] }));
     expect(await settle(deleteIdleTask('a-task'))).toBe(false);
-    answers(json({ live_runs: [] }), json({}));
+    answers(anyAnswer({ live_runs: [] }));
     expect(await settle(deleteIdleTask('a-task'))).toBe(true);
     expect(calls()).toEqual(['GET /tasks/a-task/deletion-preview', 'DELETE /tasks/a-task']);
   });
@@ -483,7 +484,7 @@ describe('21 VMs', async () => {
     await settle(printVms());
     expect(console.info).toHaveBeenCalledWith('vm-1', 't', 'busy');
     expect(console.warn).toHaveBeenCalledOnce();
-    answers(json({ idle_ms: 150_000 }), json({ idle_ms: null }));
+    answers(anyAnswer({ idle_ms: 150_000 }), anyAnswer({ idle_ms: null }));
     expect(await settle(idleMinutes('vm-1'))).toBe(2);
     expect(await settle(idleMinutes('vm-1'))).toBeNull();
     answers(refusal(409, 'force-required'), json({ deleted: { vm_id: 'vm-1', failed_runs: 0 } }));
@@ -496,9 +497,9 @@ describe('21 VMs', async () => {
 describe('22 usage and quota', async () => {
   const { busiestDay, computeMsOfRun, freeSlots, monthTotals } = await import('../examples/22-usage-and-quota.js');
   it('reads limits and sums', async () => {
-    answers(json({ limits: { max_running_vms: 5 }, usage: { active_runs: 2 } }));
+    answers(anyAnswer({ limits: { max_running_vms: 5 }, usage: { active_runs: 2 } }));
     expect(await settle(freeSlots())).toBe(3);
-    answers(json({ limits: { max_running_vms: null }, usage: { active_runs: 2 } }));
+    answers(anyAnswer({ limits: { max_running_vms: null }, usage: { active_runs: 2 } }));
     expect(await settle(freeSlots())).toBe(Number.POSITIVE_INFINITY);
     answers(json({ totals: [{ axis: 'compute', quantity: 7, unit: 'ms' }] }));
     expect(await settle(monthTotals('2027-01'))).toEqual(['compute: 7 ms']);
@@ -542,7 +543,7 @@ describe('24 users, groups, keys', async () => {
     answers(({ method, path }) => {
       if (method === 'POST' && path !== '/keys') return refusal(409, 'name-taken');
       if (path === '/keys') return json({ resource_id: 'key_2', raw_key }, 201);
-      return json({ name: 'x', permissions });
+      return anyAnswer({ permissions });
     });
   it('makes a key with the owner key, also when the user exists', async () => {
     existing(WANTED);
@@ -566,14 +567,14 @@ describe('24 users, groups, keys', async () => {
   });
   it('revokes the old keys only when the new one is in use', async () => {
     const keys = [{ resource_id: 'key_1' }, { resource_id: 'key_2' }];
-    answers(json({ last_used_at: null }));
+    answers(anyAnswer({ last_used_at: null }));
     expect(await errorOf(example.revokeOldKeys('app', 'key_2'))).toBeInstanceOf(Error);
-    answers(json({ last_used_at: 'now' }), json({ keys }), json({}));
+    answers(anyAnswer({ last_used_at: 'now' }), json({ keys }), anyAnswer());
     await settle(example.revokeOldKeys('app', 'key_2'));
     expect(calls()).toEqual(['GET /keys/key_2', 'GET /keys?user=app', 'DELETE /keys/key_1']);
   });
   it('changes, shows and removes', async () => {
-    answers(json({}));
+    answers(anyAnswer());
     await settle(example.allowSchedules('app', true));
     await settle(example.allowSchedules('app', false));
     await settle(example.suspendApp('app'));
@@ -583,9 +584,9 @@ describe('24 users, groups, keys', async () => {
       'DELETE /groups/app-runs/users/app',
     ]);
     const group = { name: 'g', permissions: ['runs.read'] };
-    answers(json({ groups: [group] }), json({ users: [{ name: 'app' }] }), json({ ...group, keys: [{}] }));
+    answers(json({ groups: [group] }), json({ users: [{ name: 'app' }] }), anyAnswer({ ...group, keys: [{}] }));
     expect(await settle(example.whoCanDoWhat())).toEqual(['group g: runs.read', 'user app: runs.read (1 keys)']);
-    answers(json({ revoked_keys: ['key_1'] }));
+    answers(anyAnswer({ revoked_keys: ['key_1'] }));
     await settle(example.removeApp('app'));
     expect(calls()).toEqual(['DELETE /users/app', 'DELETE /groups/app-runs']);
   });
@@ -707,7 +708,7 @@ describe('31 fallback', async () => {
   it('pauses only after three failures in a row', async () => {
     answers(json({ runs: [run('FAILED'), run('FAILED')] }));
     expect(await settle(pauseAfterFailures('sched_1'))).toBe(false);
-    answers(json({ runs: [run('FAILED'), run('FAILED'), run('FAILED')] }), json({}));
+    answers(json({ runs: [run('FAILED'), run('FAILED'), run('FAILED')] }), anyAnswer());
     expect(await settle(pauseAfterFailures('sched_1'))).toBe(true);
     expect(api.sent[1]).toMatchObject({ method: 'PATCH', body: '{"status":"paused"}' });
   });

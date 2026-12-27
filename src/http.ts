@@ -5,12 +5,13 @@
 import { randomUUID } from 'node:crypto';
 import { buildQuery, IDEMPOTENCY_KEY_HEADER, request, type RequestOptions } from './generated/shared.js';
 import { sdkErrorOf } from './core/errors.js';
-import { failureOf, isUncertain } from './core/failure.js';
+import { checkAnswer, failureOf, isUncertain } from './core/failure.js';
 import { checkedIdempotencyKey, tryLimit, type ClientSettings, type IdempotentOptions } from './core/options.js';
 import { decideRetry, FIRST_TRY, type Effect } from './core/retry.js';
 import { sleep } from './sleep.js';
 
-export interface ApiCall {
+/** One call, and `T`: its answer. */
+export interface ApiCall<T = unknown> {
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** From `TENANT_PATHS`. */
   readonly path: string;
@@ -25,6 +26,13 @@ export interface ApiCall {
   readonly keyed?: boolean;
   /** Only where the method does not say it, for example a `POST` that changes nothing. See `effectOf`. */
   readonly effect?: Effect;
+  /**
+   * A field that each good answer has: an id, a list or an object. A 2xx without it is not from the API, so it
+   * fails like a lost answer. `null`: a good answer has no body.
+   */
+  readonly answerHas: (keyof T & string) | null;
+  /** The field of `answerHas` must be there, and `null` is a good value of it. */
+  readonly answerMayBeNull?: boolean;
   /** How long to try again while all run slots of the plan are taken. Default 0. */
   readonly slotWaitMs?: number;
 }
@@ -47,28 +55,42 @@ export interface Transport {
   /** The limit of one try, when the call has none of its own. */
   readonly timeoutMs: number;
   /** Send a call, repeat it when that is safe, and give the body. A failure is an `IgnitifyError`. */
-  json<T>(call: ApiCall, options?: IdempotentOptions): Promise<T>;
+  json<T>(call: ApiCall<NoInfer<T>>, options?: IdempotentOptions): Promise<T>;
   /** The same, with the headers of the answer. */
-  answer<T>(call: ApiCall, options?: IdempotentOptions): Promise<Answer<T>>;
+  answer<T>(call: ApiCall<NoInfer<T>>, options?: IdempotentOptions): Promise<Answer<T>>;
   /**
    * ONE try, and the RAW error. Only for a loop with a rule of its own (`watch.ts`): it must see what
    * `fetch` threw, and it must turn the last error into an `IgnitifyError`.
    */
-  once<T>(call: ApiCall, options: TryOptions): Promise<T>;
+  once<T>(call: ApiCall<NoInfer<T>>, options: TryOptions): Promise<T>;
 }
 
 /** What a second try of the call does. A `POST` with no key counts as unsafe until its call says otherwise. */
-function effectOf({ method, keyed, effect }: ApiCall): Effect {
+function effectOf({ method, keyed, effect }: Omit<ApiCall, 'answerHas'>): Effect {
   if (effect !== undefined) return effect;
   if (method === 'GET') return 'none';
   return keyed || method === 'PUT' || method === 'PATCH' ? 'same' : 'once';
+}
+
+/** One try. The answer has the shape of `T` as far as `answerHas` can tell. */
+async function send<T>(
+  { answerHas, answerMayBeNull = false }: ApiCall<T>,
+  url: string,
+  init: RequestOptions,
+): Promise<T> {
+  const data = await request(url, init);
+  if (answerHas !== null) checkAnswer(data, answerHas, answerMayBeNull);
+  return data as T;
 }
 
 export function createTransport(settings: ClientSettings): Transport {
   const { baseUrl, maxRetries } = settings;
 
   /** Everything the tries of one call share: the same bytes and the same key on each. */
-  function prepare(call: ApiCall, idempotencyKey?: string): { readonly url: string; readonly init: RequestOptions } {
+  function prepare(
+    call: Omit<ApiCall, 'answerHas'>,
+    idempotencyKey?: string,
+  ): { readonly url: string; readonly init: RequestOptions } {
     const isForm = call.body instanceof FormData;
     const isJson = call.body !== undefined && !isForm;
     return {
@@ -93,7 +115,7 @@ export function createTransport(settings: ClientSettings): Transport {
     };
   }
 
-  async function answer<T>(call: ApiCall, options: IdempotentOptions = {}): Promise<Answer<T>> {
+  async function answer<T>(call: ApiCall<T>, options: IdempotentOptions = {}): Promise<Answer<T>> {
     const { signal } = options;
     const timeoutMs = tryLimit(options.timeoutMs) ?? settings.timeoutMs;
     const { url, init } = prepare(call, options.idempotencyKey);
@@ -106,13 +128,13 @@ export function createTransport(settings: ClientSettings): Transport {
       signal?.throwIfAborted();
       let headers = new Headers();
       try {
-        const data = await request(url, {
+        const data = await send(call, url, {
           ...init,
           timeoutMs,
           ...(signal && { signal }),
           onHeaders: (received) => (headers = received),
         });
-        return { data: data as T, headers };
+        return { data, headers };
       } catch (error) {
         signal?.throwIfAborted();
         const failure = failureOf(error, Date.now());
@@ -136,11 +158,11 @@ export function createTransport(settings: ClientSettings): Transport {
     baseUrl,
     timeoutMs: settings.timeoutMs,
     answer,
-    json: async <T>(call: ApiCall, options?: IdempotentOptions) => (await answer<T>(call, options)).data,
-    once: async <T>(call: ApiCall, { signal, atMostMs }: TryOptions) => {
+    json: async <T>(call: ApiCall<T>, options?: IdempotentOptions) => (await answer<T>(call, options)).data,
+    once: async <T>(call: ApiCall<T>, { signal, atMostMs }: TryOptions) => {
       const { url, init } = prepare(call);
       const timeoutMs = Math.min(settings.timeoutMs, atMostMs);
-      return (await request(url, { ...init, timeoutMs, ...(signal && { signal }) })) as T;
+      return send(call, url, { ...init, timeoutMs, ...(signal && { signal }) });
     },
   };
 }

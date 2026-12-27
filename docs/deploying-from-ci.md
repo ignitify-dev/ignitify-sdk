@@ -9,8 +9,10 @@ import { deploy } from '@ignitify/sdk/deploy';
 
 const ignitify = new Ignitify(); // reads IGNITIFY_API_KEY
 
-const { accepted, deployment, serving } = await deploy(ignitify, { dir: 'tasks/resize-image' });
-for (const warning of accepted.warnings) console.warn(warning);
+const { deployment, serving } = await deploy(ignitify, {
+  dir: 'tasks/resize-image',
+  onWarning: (warning) => console.warn(warning),
+});
 console.log(`${deployment.task_slug} ${deployment.resource_id}`);
 if (!serving) throw new Error('the build is ready, but another deployment is live');
 ```
@@ -25,7 +27,12 @@ The folder and its `task.yaml` are the only definition of the task. It needs:
 - the code, with the entry file,
 - the lockfile of the runtime, for example `package-lock.json`.
 
-Files such as `.env` and `node_modules` are never uploaded. An excluded `.env` is named in `accepted.warnings`: print them. The warning names the CLI command `secret:set`; from code, `secrets.set` does the same. To leave out more, add a `.ignitifyignore` file. The limit of an upload is 64 MiB.
+Files such as `.env` and `node_modules` are never uploaded. To leave out more, add a `.ignitifyignore` file. The limit of an upload is 64 MiB.
+
+> [!IMPORTANT]
+> **Key files are uploaded.** A file such as `server.pem`, `tls.key` or `id_rsa` goes into the upload and into the image of the task. You only get a warning. List such files in `.ignitifyignore`, and give a private key to the task as a [secret](../examples/16-secrets.ts).
+
+`onWarning` gets each warning before anything is sent: an excluded `.env`, or a file that looks like a private key. So you see it also when the upload is refused or the build fails. The deploy waits for `onWarning`, and what it throws stops the deploy. The texts can change, so do not decide on their words. `accepted.warnings` has the same texts after an upload. A warning can name the CLI command `secret:set`; from code, `secrets.set` does the same.
 
 When the folder cannot be uploaded, you get a `SourceError` with every problem in `problems`, and nothing was sent. The SDK checks only what it must: the server checks `task.yaml`.
 

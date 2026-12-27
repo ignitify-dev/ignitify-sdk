@@ -13,11 +13,11 @@ import type { Transport } from '../http.js';
 
 export interface UsageParams {
   /** `YYYY-MM`. Default: this month, UTC. */
-  readonly period?: string;
-  readonly axis?: UsageAxis;
-  readonly vm?: string;
+  readonly period?: string | undefined;
+  readonly axis?: UsageAxis | undefined;
+  readonly vm?: string | undefined;
   /** The UUID of a run (its `id`), not `run_…`. */
-  readonly run?: string;
+  readonly run?: string | undefined;
 }
 
 export interface Usage {
@@ -26,7 +26,7 @@ export interface Usage {
   /** The lines behind the totals. A month can have very many: read them one by one. */
   lines(params?: UsageParams & Pick<PageParams, 'cursor'>, options?: CallOptions): List<UsageLine>;
   /** One entry per UTC day. Default: the last 30 days. */
-  series(params?: { readonly days?: number }, options?: CallOptions): Promise<UsageSeriesResponse>;
+  series(params?: { readonly days?: number | undefined }, options?: CallOptions): Promise<UsageSeriesResponse>;
 }
 
 export function createUsage(api: Transport): Usage {
@@ -34,19 +34,19 @@ export function createUsage(api: Transport): Usage {
 
   return {
     report: async (params = {}, options) =>
-      api.json({ method: 'GET', path: TENANT_PATHS.USAGE, query: filterOf(params) }, options),
+      api.json({ method: 'GET', path: TENANT_PATHS.USAGE, query: filterOf(params), answerHas: 'totals' }, options),
     lines: (params = {}, options) => {
       const filter = filterOf(params);
       return pagedList(params.cursor, async (cursor) => {
         const query = { ...filter, [OBS_QUERY.CURSOR]: cursor };
-        const call = { method: 'GET', path: TENANT_PATHS.USAGE_LINES, query } as const;
+        const call = { method: 'GET', path: TENANT_PATHS.USAGE_LINES, query, answerHas: 'lines' } as const;
         const { lines, next_cursor } = await api.json<UsageLinesPage>(call, options);
         return { items: lines, next_cursor };
       });
     },
     series: async ({ days } = {}, options) => {
       const query = { [OBS_QUERY.DAYS]: wholeNumber('days', days, 1)?.toString() };
-      return api.json({ method: 'GET', path: TENANT_PATHS.USAGE_SERIES, query }, options);
+      return api.json({ method: 'GET', path: TENANT_PATHS.USAGE_SERIES, query, answerHas: 'series' }, options);
     },
   };
 }

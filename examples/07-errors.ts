@@ -9,7 +9,8 @@ export type StartOutcome =
   | { readonly kind: 'try-later'; readonly afterMs: number }
   | { readonly kind: 'refused'; readonly why: string };
 
-// `requestId` names the event: the user's click, a row in your table. The caller tries again with the same one.
+// `requestId` names the event: the user's click, a row in your table. The caller tries again with the
+// same one, for less than 24 hours: after that, look with `runs.list` first, because the key can start a second run.
 export async function startExport(accountId: string, requestId: string): Promise<StartOutcome> {
   try {
     const run = await ignitify.runs.start(
@@ -25,7 +26,7 @@ export async function startExport(accountId: string, requestId: string): Promise
 
     // Give the trace id to support. The error holds no key and no payload.
     console.error('ignitify refused the run', { status: error.status, reason: error.reason, trace: error.traceId });
-    // An earlier try may have started the run: this is not a refusal yet. The same key gives its answer.
+    // An earlier try may have started the run: this is not a refusal yet. Try again with the same key.
     if (error.mayHaveApplied) return { kind: 'try-later', afterMs: error.retryAfterMs ?? 60_000 };
     switch (error.reason) {
       case 'concurrent-run-quota':

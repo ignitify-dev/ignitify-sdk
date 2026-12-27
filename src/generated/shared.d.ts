@@ -373,7 +373,8 @@ export declare const API_ERROR: {
 	readonly TENANT_DISABLED: "tenant-disabled";
 	/** 403: the tenant has no tier grant (an unfinished onboarding). */
 	readonly NO_TIER_GRANT: "no-tier-grant";
-	/** 403 on a run or a hook trigger, 400 on a deploy: the tier withholds a capability. */
+	/** 403 on a run or a hook trigger, 400 on a deploy: the tier withholds a capability. A deploy whose file asks for
+	 *  schedules or webhooks that the tier does not sell gets 403 with `field`, the key of the file. */
 	readonly CAPABILITY_DENIED: "capability-denied";
 	/** 403 on a run or a hook trigger, 400 on a deploy: a declared number is above the plan limit. */
 	readonly CEILING_EXCEEDED: "ceiling-exceeded";

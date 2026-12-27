@@ -10,9 +10,65 @@ export {
 } from './core/errors.js';
 export type { CallOptions, ClientOptions, FollowOptions, IdempotentOptions, WaitOptions } from './core/options.js';
 export type { List, Page, PageParams } from './core/paging.js';
-export type { DeploymentGetResponse, RunOutputResponse, TenantFailure, TimelineEvent } from './generated/shared.js';
+// Every type that a call takes or gives has its name here, so that a user can wrap the call: the package check proves it.
+export type {
+  AccessGroupWire,
+  AccessKeyWire,
+  AccessUserWire,
+  ApiErrorReason,
+  CapacityReport,
+  CronScheduleWire,
+  DeploymentDeleteResponse,
+  DeploymentGetResponse,
+  DeploymentLogsResponse,
+  DeploymentWire,
+  FailuresResponse,
+  GroupDeleteResponse,
+  GroupGetResponse,
+  HookCreateResponse,
+  KeyCreateRequest,
+  KeyCreateResponse,
+  KeyRevokeResponse,
+  LostPinWire,
+  NotificationFilter,
+  NotificationKind,
+  NotificationWire,
+  NotifySetResponse,
+  OnceScheduleWire,
+  PackageAdviceRequest,
+  PackageAdviceResponse,
+  Permission,
+  RemotePinWire,
+  RunCancelResponse,
+  RunNotice,
+  RunOutputResponse,
+  RunScheduledResponse,
+  RunStatus,
+  ScheduleDetailResponse,
+  ScheduleOverlap,
+  SchedulePreviewResponse,
+  ScheduleStatus,
+  SecretGetResponse,
+  SecretSetRequest,
+  TaskCreateResponse,
+  TaskDeleteResponse,
+  TaskDeletionPreviewResponse,
+  TaskWire,
+  TenantFailure,
+  TimelineEvent,
+  UsageAxis,
+  UsageLine,
+  UsageReport,
+  UsageSeriesResponse,
+  UserCreateRequest,
+  UserGetResponse,
+  UserRemoveResponse,
+  VmDeleteResponse,
+  VmWire,
+  WhoamiResponse,
+} from './generated/shared.js';
 export type { GroupCreateParams, Groups, Keys, Users } from './resources/access.js';
-export type { Deployments } from './resources/deployments.js';
+export type { Deployments, NotifyParams } from './resources/deployments.js';
 export type { Hook, HookCreated, Hooks } from './resources/hooks.js';
 export type { NotificationListParams, Notifications } from './resources/notifications.js';
 export type {
@@ -31,6 +87,7 @@ export type {
   Schedule,
   ScheduleCreateParams,
   ScheduleListItem,
+  SchedulePreviewParams,
   Schedules,
   ScheduleUpdateParams,
 } from './resources/schedules.js';

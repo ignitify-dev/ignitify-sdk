@@ -2,7 +2,7 @@
 // so a new route fails this test until somebody decides.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { clientOf, collect, json, script } from './fake-api.js';
+import { anyAnswer, clientOf, collect, script } from './fake-api.js';
 
 const ROUTES = JSON.parse(
   readFileSync(new URL('../src/generated/fixtures/tenant-routes.json', import.meta.url), 'utf8'),
@@ -20,28 +20,7 @@ const NO_METHOD: Readonly<Record<string, string>> = {
 const ID = '-id-';
 
 it('every route has a method, or a reason why not', async () => {
-  // One answer for all: a list of each kind, and a run and a build that ended.
-  const api = script(
-    json({
-      tasks: [],
-      deployments: [],
-      runs: [],
-      hooks: [],
-      hook_id: 'h',
-      resource_id: 'r',
-      vms: [],
-      lines: [],
-      items: [],
-      next_cursor: null,
-      bytes: '',
-      next_offset: 0,
-      run: { status: 'COMPLETED' },
-      events: [],
-      tail: [],
-      cursor: null,
-      complete: true,
-    }),
-  );
+  const api = script(anyAnswer());
   const i = clientOf(api);
   await i.whoami();
   await i.runs.start({ task: 't', payload: {} });

@@ -1,4 +1,4 @@
-import { isRecord, type ApiErrorReason, type DeploymentGetResponse } from '../generated/shared.js';
+import type { ApiErrorReason, DeploymentGetResponse } from '../generated/shared.js';
 import type { Failure } from './failure.js';
 
 /** The base of every error the SDK throws, except a `TypeError` for a wrong option and the caller's own abort reason. */
@@ -42,8 +42,8 @@ export class ApiError extends IgnitifyError {
 }
 
 /**
- * No usable answer: refused, reset, DNS, the time limit of the last try, or a 2xx body that is not JSON.
- * Start a run again only with the same `idempotencyKey`: without one, the new call can start a second run.
+ * No usable answer: refused, reset, DNS, the time limit of the last try, or a 2xx that is not from the API (a proxy).
+ * Start a run again only with the same `idempotencyKey`, and within 24 hours: else the new call can start a second run.
  */
 export class ConnectionError extends IgnitifyError {
   override readonly name = 'ConnectionError';
@@ -114,11 +114,4 @@ export function sdkErrorOf(failure: Failure, { label, mayHaveApplied, id }: Erro
   }
   const doubt = mayHaveApplied ? '. The server may have done the work' : '';
   return new ConnectionError(`${label}: no usable answer (${failure.detail})${doubt}`, mayHaveApplied, id);
-}
-
-/** The id in a 2xx answer. An answer without it is not from the API (a proxy), so it is no usable answer. */
-export function checkedId(data: unknown, name: string, context: ErrorContext): string {
-  const id = isRecord(data) ? data[name] : undefined;
-  if (typeof id === 'string' && id !== '') return id;
-  throw sdkErrorOf({ kind: 'lost', detail: `the answer has no ${name}` }, context);
 }

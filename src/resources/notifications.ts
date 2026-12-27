@@ -12,8 +12,8 @@ import type { Transport } from '../http.js';
 
 export interface NotificationListParams extends PageParams {
   /** `open`: the alerts that still hold. Default `all`. */
-  readonly filter?: NotificationFilter;
-  readonly kind?: NotificationKind;
+  readonly filter?: NotificationFilter | undefined;
+  readonly kind?: NotificationKind | undefined;
 }
 
 export interface Notifications {
@@ -31,7 +31,7 @@ export function createNotifications(api: Transport): Notifications {
           [NOTIFICATION_QUERY.LIMIT]: limit?.toString(),
           [NOTIFICATION_QUERY.CURSOR]: cursor,
         };
-        const call = { method: 'GET', path: TENANT_PATHS.NOTIFICATIONS, query } as const;
+        const call = { method: 'GET', path: TENANT_PATHS.NOTIFICATIONS, query, answerHas: 'items' } as const;
         const { items, next_cursor } = await api.json<NotificationsResponse>(call, options);
         return { items, next_cursor };
       });

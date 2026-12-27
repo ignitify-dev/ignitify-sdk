@@ -60,7 +60,7 @@ export class Ignitify {
 
   /** The calling key, the plan, the limits and what is in use now. Any key. */
   async whoami(options?: CallOptions): Promise<WhoamiResponse> {
-    return transportOf(this).json({ method: 'GET', path: TENANT_PATHS.WHOAMI }, options);
+    return transportOf(this).json({ method: 'GET', path: TENANT_PATHS.WHOAMI, answerHas: 'tenant_id' }, options);
   }
 
   /** The run calls of one task, with the payload and result types of its code. No request is made here. */

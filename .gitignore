@@ -11,5 +11,4 @@ coverage/
 # Local maintainer and agent files: they name internal paths, so they stay out of this public repository.
 /MAINTAINING.md
 /.claude/
-/.mitra/
 /.agents/

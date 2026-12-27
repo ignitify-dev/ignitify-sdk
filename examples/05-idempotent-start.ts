@@ -22,4 +22,5 @@ export async function chargeInvoice(invoice: { readonly id: string; readonly tot
 }
 // In rare cases a run can still start twice, so the task gives `invoice_id` to the payment provider as its own
 // idempotency key.
-// The server keeps a key for at least 24 hours. For a longer time, keep your own record of the run id.
+// The server keeps a key for at least 24 hours. Do not send it again after that: it can start a second run. For a
+// longer time, keep your own record of the run id.

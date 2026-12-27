@@ -56,7 +56,7 @@ export interface Keys {
   create(params: KeyCreateRequest, options?: CallOptions): Promise<KeyCreateResponse>;
   get(keyId: string, options?: CallOptions): Promise<AccessKeyWire>;
   /** Owner keys and user keys. `user`: only the keys of this user. */
-  list(params?: { readonly user?: string }, options?: CallOptions): Promise<readonly AccessKeyWire[]>;
+  list(params?: { readonly user?: string | undefined }, options?: CallOptions): Promise<readonly AccessKeyWire[]>;
   revoke(keyId: string, options?: CallOptions): Promise<KeyRevokeResponse>;
 }
 
@@ -64,11 +64,15 @@ export function createUsers(api: Transport): Users {
   const pathOf = (name: string): string => TENANT_PATHS.USER_BY_ID(pathPart('name', name));
   return {
     create: async ({ name }, options) =>
-      api.json({ method: 'POST', path: TENANT_PATHS.USERS, body: { name }, keyed: true }, options),
-    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name) }, options),
+      api.json(
+        { method: 'POST', path: TENANT_PATHS.USERS, body: { name }, keyed: true, answerHas: 'resource_id' },
+        options,
+      ),
+    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name), answerHas: 'resource_id' }, options),
     list: async (options) =>
-      (await api.json<UserListResponse>({ method: 'GET', path: TENANT_PATHS.USERS }, options)).users,
-    delete: async (name, options) => api.json({ method: 'DELETE', path: pathOf(name) }, options),
+      (await api.json<UserListResponse>({ method: 'GET', path: TENANT_PATHS.USERS, answerHas: 'users' }, options))
+        .users,
+    delete: async (name, options) => api.json({ method: 'DELETE', path: pathOf(name), answerHas: 'removed' }, options),
   };
 }
 
@@ -76,7 +80,7 @@ export function createGroups(api: Transport): Groups {
   const pathOf = (name: string): string => TENANT_PATHS.GROUP_BY_ID(pathPart('name', name));
   // The answer is the group as it is now, also when nothing changed. So each change is safe twice, a removal too.
   const change = async (method: ApiCall['method'], path: string, options?: CallOptions): Promise<GroupGetResponse> =>
-    api.json({ method, path, effect: 'same' }, options);
+    api.json({ method, path, effect: 'same', answerHas: 'resource_id' }, options);
   const permissionPath = (name: string, permission: string): string =>
     TENANT_PATHS.GROUP_PERMISSION(pathPart('name', name), pathPart('permission', permission));
   const userPath = (name: string, user: string): string =>
@@ -84,11 +88,21 @@ export function createGroups(api: Transport): Groups {
 
   return {
     create: async ({ name, permissions }, options) =>
-      api.json({ method: 'POST', path: TENANT_PATHS.GROUPS, body: { name, permissions }, keyed: true }, options),
-    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name) }, options),
+      api.json(
+        {
+          method: 'POST',
+          path: TENANT_PATHS.GROUPS,
+          body: { name, permissions },
+          keyed: true,
+          answerHas: 'resource_id',
+        },
+        options,
+      ),
+    get: async (name, options) => api.json({ method: 'GET', path: pathOf(name), answerHas: 'resource_id' }, options),
     list: async (options) =>
-      (await api.json<GroupListResponse>({ method: 'GET', path: TENANT_PATHS.GROUPS }, options)).groups,
-    delete: async (name, options) => api.json({ method: 'DELETE', path: pathOf(name) }, options),
+      (await api.json<GroupListResponse>({ method: 'GET', path: TENANT_PATHS.GROUPS, answerHas: 'groups' }, options))
+        .groups,
+    delete: async (name, options) => api.json({ method: 'DELETE', path: pathOf(name), answerHas: 'deleted' }, options),
     grant: async (name, permission, options) => change('PUT', permissionPath(name, permission), options),
     revoke: async (name, permission, options) => change('DELETE', permissionPath(name, permission), options),
     addUser: async (name, user, options) => change('PUT', userPath(name, user), options),
@@ -100,12 +114,18 @@ export function createKeys(api: Transport): Keys {
   const pathOf = (keyId: string): string => TENANT_PATHS.KEY_BY_ID(pathPart('keyId', keyId));
   return {
     create: async ({ user, label }, options) =>
-      api.json({ method: 'POST', path: TENANT_PATHS.KEYS, body: { user, label }, keyed: true }, options),
-    get: async (keyId, options) => api.json({ method: 'GET', path: pathOf(keyId) }, options),
+      api.json(
+        { method: 'POST', path: TENANT_PATHS.KEYS, body: { user, label }, keyed: true, answerHas: 'resource_id' },
+        options,
+      ),
+    get: async (keyId, options) => api.json({ method: 'GET', path: pathOf(keyId), answerHas: 'resource_id' }, options),
     list: async ({ user } = {}, options) => {
       const query = checkedFilters({ [KEY_LIST_QUERY.USER]: user });
-      return (await api.json<KeyListResponse>({ method: 'GET', path: TENANT_PATHS.KEYS, query }, options)).keys;
+      return (
+        await api.json<KeyListResponse>({ method: 'GET', path: TENANT_PATHS.KEYS, query, answerHas: 'keys' }, options)
+      ).keys;
     },
-    revoke: async (keyId, options) => api.json({ method: 'DELETE', path: pathOf(keyId) }, options),
+    revoke: async (keyId, options) =>
+      api.json({ method: 'DELETE', path: pathOf(keyId), answerHas: 'revoked' }, options),
   };
 }

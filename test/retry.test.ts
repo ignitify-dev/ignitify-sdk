@@ -78,7 +78,7 @@ const TABLE: Readonly<Record<Reason, readonly [status: number, repeat: Repeat]>>
   'slow-down': [429, 'no'],
   'account-limit': [429, 'no'],
   'internal-error': [500, 'safe'],
-  'agent-outdated-cursor': [502, 'safe'],
+  'agent-outdated-cursor': [502, 'no'],
   'host-log-unreadable': [502, 'safe'],
   'vault-disabled': [503, 'no'],
   'hook-secret-unavailable': [503, 'no'],

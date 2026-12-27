@@ -1,7 +1,7 @@
 // The entry `@ignitify/sdk/deploy`. It is apart from the main entry, so an application that only starts
 // runs loads no file or YAML code. Everything exported here is public.
 import { transportOf, type Ignitify } from '../client.js';
-import { ApiError, checkedId } from '../core/errors.js';
+import { ApiError } from '../core/errors.js';
 import { wholeNumber, type CallOptions, type WaitOptions } from '../core/options.js';
 import {
   API_ERROR,
@@ -12,6 +12,9 @@ import {
 import { createWatch } from '../watch.js';
 import { readTaskSource } from './source.js';
 
+export type { CallOptions, WaitOptions } from '../core/options.js';
+export type { CapacityReport, DeploymentCreateResponse, DeploymentGetResponse } from '../generated/shared.js';
+export type { Ignitify } from '../client.js';
 export { SourceError } from './source.js';
 
 export interface DeployParams {
@@ -19,10 +22,16 @@ export interface DeployParams {
   readonly dir: string;
   /** Create the task when it does not exist. Needs `tasks.write`. Default `false`. */
   readonly createTask?: boolean | undefined;
+  /**
+   * Called for each warning when the folder was read, before anything is sent: a file that stays out, or a file
+   * that looks like a private key and is uploaded. The deploy waits for it, and what it throws stops the deploy.
+   * The text is for a person and can change.
+   */
+  readonly onWarning?: ((warning: string) => void | Promise<void>) | undefined;
 }
 
 export interface DeployAccepted extends DeploymentCreateResponse {
-  /** What the upload left out or found odd, for example an excluded `.env`. Print it. */
+  /** What `onWarning` got. An error of a deploy does not have it: use `onWarning` to see it always. */
   readonly warnings: readonly string[];
 }
 
@@ -47,11 +56,12 @@ const SERVING_MAX_WAIT_MS = 90_000;
  */
 export async function startDeploy(
   client: Ignitify,
-  { dir, createTask = false }: DeployParams,
+  { dir, createTask = false, onWarning }: DeployParams,
   options: CallOptions = {},
 ): Promise<DeployAccepted> {
   const api = transportOf(client);
   const { slug, tar, warnings } = readTaskSource(dir);
+  for (const warning of warnings) await onWarning?.(warning);
   const taskId = await findTask(client, slug, createTask, options);
   const body = new FormData();
   body.set('task_id', taskId);
@@ -59,10 +69,9 @@ export async function startDeploy(
   // ⛔ No idempotency key: the server does not compare the upload with it. Equal content is what makes a
   // repeat safe.
   const accepted = await api.json<DeploymentCreateResponse>(
-    { method: 'POST', path: TENANT_PATHS.DEPLOYMENTS, body, effect: 'same' },
+    { method: 'POST', path: TENANT_PATHS.DEPLOYMENTS, body, effect: 'same', answerHas: 'deployment_id' },
     { ...options, timeoutMs: options.timeoutMs ?? UPLOAD_TRY_MS },
   );
-  checkedId(accepted, 'deployment_id', { label: `POST ${TENANT_PATHS.DEPLOYMENTS}`, mayHaveApplied: true, id: null });
   return { ...accepted, warnings };
 }
 
@@ -85,7 +94,7 @@ export async function deploy(
   const watch = createWatch({ id, signal, maxWaitMs: undefined, defaultMaxWaitMs: SERVING_MAX_WAIT_MS });
   const path = TENANT_PATHS.TASK_CURRENT_DEPLOYMENT(deployment.task_id);
   const current = await watch.read((limits) =>
-    transportOf(client).once<DeploymentGetResponse>({ method: 'GET', path }, limits),
+    transportOf(client).once<DeploymentGetResponse>({ method: 'GET', path, answerHas: 'id' }, limits),
   );
   return { accepted, deployment, serving: current.id === deployment.id };
 }
