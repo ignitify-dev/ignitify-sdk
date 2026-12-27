@@ -1,0 +1,207 @@
+# Ignitify SDK for TypeScript
+
+Start, schedule, watch and deploy [Ignitify](https://ignitify.dev) tasks from your own code. Ignitify builds your code and runs it in isolated MicroVMs; this SDK is the way to use it from an application or a CI job. The Ignitify CLI is not needed.
+
+> [!IMPORTANT]
+> **In development.** The package is not on npm yet, and this repository has no code yet. This page describes the planned first version, `0.1.0`. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
+
+```ts
+import { Ignitify } from '@ignitify/sdk';
+
+const ignitify = new Ignitify(); // reads IGNITIFY_API_KEY
+
+const run = await ignitify.runs.startAndWait({
+  task: 'resize-image',
+  payload: { image_url: 'https://example.com/cat.png', width: 800 },
+});
+
+if (run.status === 'COMPLETED') console.log(run.result);
+```
+
+- **All tenant features:** runs, schedules, tasks, deployments, webhooks, secrets, usage, access control.
+- **Safe repeats:** the SDK repeats a request only when that is safe, and one idempotency key starts one run.
+- **Typed:** strict TypeScript types, and payload and result types from your task's own code.
+- **No run-time dependencies.**
+
+**Contents:** [Install](#install) · [Set the key](#set-the-key) · [Run a task](#run-a-task) · [Schedules](#schedules) · [Callbacks](#know-when-a-run-ends) · [Deploy](#deploy-from-ci) · [Errors](#errors) · [Test your code](#test-your-code) · [Versions](#versions) · [Help](#help)
+
+## Install
+
+```sh
+npm install @ignitify/sdk
+```
+
+You need:
+
+- Node.js 22.13 or newer. The package is an ES module; a CommonJS project on this Node.js can `require()` it.
+- An Ignitify workspace with a deployed task ([docs](https://ignitify.dev/docs)), or a task folder to deploy.
+
+The SDK runs **on a server only**. It refuses to start in a browser, because a key in a web page lets any visitor spend your credits.
+
+## Set the key
+
+Give the SDK its own key, with only the permissions it needs. The workspace owner makes it with the CLI:
+
+```sh
+ignitify group:create app-runners --permissions runs.read,runs.write
+ignitify user:create my-app
+ignitify group:add-user app-runners my-app
+ignitify key:create --user my-app --label production --out ./my-app.key
+```
+
+Put the key in the secret store of your application and give it to the process as `IGNITIFY_API_KEY`. Never commit it. The SDK does not read the saved login of the CLI.
+
+```ts
+const ignitify = new Ignitify(); // from IGNITIFY_API_KEY
+const other = new Ignitify({ apiKey: keyFromYourSecretStore, timeoutMs: 30_000 });
+```
+
+Make one client for the process and share it.
+
+## Run a task
+
+**Start and wait.** A failed run is a result, not an exception: always check the status.
+
+```ts
+const run = await ignitify.runs.startAndWait({ task: 'resize-image', payload: { width: 800 } });
+if (run.status !== 'COMPLETED') throw new Error(`resize-image ${run.status}: see run ${run.resource_id}`);
+```
+
+**Start only.** Answer your user at once and store the run id.
+
+```ts
+const run = await ignitify.runs.start(
+  { task: 'welcome-pack', payload: { user_id: user.id } },
+  { idempotencyKey: `welcome-pack:${user.id}` }, // one run per user, also when this code runs twice
+);
+await saveRunId(user.id, run.run_id);
+```
+
+Take the idempotency key from the event, never from a random value. The server keeps a key for at least 24 hours. In rare cases a run can still start twice, so write the task so that a second run does no harm.
+
+**When the plan's limit is reached,** a start is refused; it does not wait in line. `waitForSlotMs` tries again for some time:
+
+```ts
+await ignitify.runs.start({ task: 'resize-image', payload }, { waitForSlotMs: 10_000 });
+```
+
+**Types from your task.** The import is type-only: the task's code is not loaded.
+
+```ts
+import type * as aggregateTask from './tasks/nightly-aggregate/index.js';
+
+const aggregate = ignitify.task<typeof aggregateTask>('nightly-aggregate');
+const run = await aggregate.startAndWait({ payload: { scope: 'recent' } }); // payload and result are typed
+```
+
+## Schedules
+
+A run at a later time:
+
+```ts
+await ignitify.runs.schedule({ task: 'trial-reminder', payload: { user_id: user.id }, at: reminderDate });
+```
+
+A schedule per customer:
+
+```ts
+const schedule = await ignitify.schedules.create(
+  {
+    task: 'weekly-report',
+    cron: '0 8 * * 1',
+    timezone: 'Europe/Stockholm',
+    payload: { customer_id: customer.id },
+    overlap: 'skip',
+  },
+  { idempotencyKey: `weekly-report:${customer.subscription_id}` },
+);
+await saveScheduleId(customer.id, schedule.schedule_id);
+```
+
+Do not create a schedule each time your application starts: each call makes a new one. The key needs `schedules.write`.
+
+## Know when a run ends
+
+Ignitify can call your server at the end of each run. Verify the **raw** body before you trust it:
+
+```ts
+import { SignatureError, verifyCallback } from '@ignitify/sdk';
+
+try {
+  const event = verifyCallback({ secret, headers: request.headers, body: rawBody });
+  const run = await ignitify.runs.get(event.run_id); // the callback has the status, not the result
+} catch (error) {
+  if (error instanceof SignatureError) return respond(401);
+  throw error;
+}
+```
+
+A callback can arrive twice, or be lost when your server is down for long. Remember `event.delivery_id`, and check old unfinished runs with `runs.get`.
+
+## Deploy from CI
+
+`@ignitify/sdk/deploy` uploads a task folder and waits for the build:
+
+```ts
+import { Ignitify } from '@ignitify/sdk';
+import { deploy } from '@ignitify/sdk/deploy';
+
+const { deployment, serving } = await deploy(new Ignitify(), { dir: 'tasks/resize-image' });
+if (!serving) throw new Error(`${deployment.resource_id} is built, but another deployment is live`);
+```
+
+The folder and its `task.yaml` stay the only definition of a task. The key needs `tasks.read`, `deployments.read` and `deployments.write`.
+
+## Errors
+
+| Class              | When                                | What to do                                                       |
+| :----------------- | :---------------------------------- | :--------------------------------------------------------------- |
+| `ApiError`         | The API refused the request         | Check `mayHaveApplied`, then `reason`. Never decide on `message` |
+| `ConnectionError`  | No usable answer after the last try | Start a run again only with the same idempotency key             |
+| `WaitTimeoutError` | The wait ended; the run goes on     | Wait again with `error.id`                                       |
+| `BuildFailedError` | A build failed                      | Read `deployment.failure_reason` and `log`                       |
+| `SignatureError`   | A callback is not from Ignitify     | Answer 401                                                       |
+| `SourceError`      | The task folder cannot be uploaded  | Read `problems`                                                  |
+
+```ts
+import { ApiError } from '@ignitify/sdk';
+
+try {
+  await ignitify.runs.start({ task: 'account-export', payload }, { idempotencyKey });
+} catch (error) {
+  if (!(error instanceof ApiError)) throw error;
+  console.error(error.reason, error.traceId); // give the trace id to support
+  if (error.mayHaveApplied) return tryLaterWithTheSameKey(); // the run may exist
+  if (error.reason === 'credit-exhausted') return tellTheOwner();
+  throw error;
+}
+```
+
+The SDK repeats short failures by itself (`maxRetries`, 2 by default) and obeys `Retry-After`. Errors never contain your key or your payload.
+
+## Test your code
+
+Give the client your own `fetch`. No network is used:
+
+```ts
+const ignitify = new Ignitify({ apiKey: 'test-key', fetch: fakeFetch, maxRetries: 0 });
+```
+
+## Versions
+
+The SDK follows [semantic versioning](https://semver.org). Below `1.0.0` a minor version can break; the [changelog](CHANGELOG.md) says how. A new field, status or reason in an answer is not a breaking change, so write code that accepts values it does not know.
+
+## Help
+
+- Platform docs: [ignitify.dev/docs](https://ignitify.dev/docs)
+- A bug or an idea for the SDK: [open an issue](https://github.com/ignitify-dev/ignitify-sdk/issues). Never put a key, a payload or customer data in it.
+- Your workspace, your runs or billing: [contact Ignitify](https://ignitify.dev/contact)
+- A security problem: [SECURITY.md](SECURITY.md)
+
+## Contribute
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[Apache License 2.0](LICENSE). The licence covers this SDK. The use of the Ignitify service has its own [terms](https://ignitify.dev/terms).

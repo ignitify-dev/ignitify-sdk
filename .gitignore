@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.tgz
+*.log
+.env
+.env.*
+.DS_Store
+
+# Local maintainer and agent files: they name internal paths, so they stay out of this public repository.
+/MAINTAINING.md
+/.claude/
+/.mitra/
+/.agents/

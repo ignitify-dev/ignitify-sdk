@@ -1,0 +1,28 @@
+{
+  "name": "@ignitify/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The official Ignitify SDK for TypeScript and JavaScript: start, schedule, watch and deploy tasks from your own code.",
+  "keywords": [
+    "ignitify",
+    "sdk",
+    "microvm",
+    "background-jobs",
+    "scheduler",
+    "serverless"
+  ],
+  "license": "Apache-2.0",
+  "author": "Ignitify (https://ignitify.dev)",
+  "homepage": "https://github.com/ignitify-dev/ignitify-sdk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ignitify-dev/ignitify-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ignitify-dev/ignitify-sdk/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  }
+}

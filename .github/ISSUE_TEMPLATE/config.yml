@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/ignitify-dev/ignitify-sdk/security/advisories/new
+    about: Use private vulnerability reporting, never a public issue.
+  - name: Help with your workspace, runs or billing
+    url: https://ignitify.dev/contact
+    about: Contact Ignitify directly. Issues here are public.
