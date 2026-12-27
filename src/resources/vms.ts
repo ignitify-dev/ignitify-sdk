@@ -3,11 +3,11 @@ import {
   nextPageCursor,
   STOP_QUERY,
   TENANT_PATHS,
-  type LostPinWire,
-  type RemotePinWire,
+  type LostPin,
+  type RemotePin,
   type VmDeleteResponse,
   type VmListResponse,
-  type VmWire,
+  type Vm,
 } from '../generated/shared.js';
 import { checkedFilters, pathPart, type CallOptions } from '../core/options.js';
 import { pagedList, type List, type Page, type PageParams } from '../core/paging.js';
@@ -24,16 +24,16 @@ export interface VmListParams extends PageParams {
 }
 
 /** `lost_pins` and `remote_pins` are of the whole workspace, the same on each page. */
-export interface VmPage extends Page<VmWire> {
+export interface VmPage extends Page<Vm> {
   /** Pinned VMs that are gone. */
-  readonly lost_pins: readonly LostPinWire[];
+  readonly lost_pins: readonly LostPin[];
   /** Pinned VMs that count, and are not in `items` of any page. */
-  readonly remote_pins: readonly RemotePinWire[];
+  readonly remote_pins: readonly RemotePin[];
 }
 
 export interface Vms {
-  list(params?: VmListParams, options?: CallOptions): List<VmWire, VmPage>;
-  get(vmId: string, options?: CallOptions): Promise<VmWire>;
+  list(params?: VmListParams, options?: CallOptions): List<Vm, VmPage>;
+  get(vmId: string, options?: CallOptions): Promise<Vm>;
   /** Its live runs end as FAILED. A pinned VM needs `force`, else 409 `force-required`. */
   delete(
     vmId: string,

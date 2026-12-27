@@ -173,7 +173,7 @@ declare const ACCESS_REFUSAL: {
 };
 type AccessRefusalReason = (typeof ACCESS_REFUSAL)[keyof typeof ACCESS_REFUSAL];
 /** One key as a list shows it. Never the raw key. */
-export interface AccessKeyWire {
+export interface AccessKey {
 	readonly resource_id: string;
 	readonly user: string | null;
 	readonly label: string | null;
@@ -182,13 +182,13 @@ export interface AccessKeyWire {
 	readonly expires_at: string | null;
 }
 /** One user as a list shows it. */
-export interface AccessUserWire {
+export interface AccessUser {
 	readonly resource_id: string;
 	readonly name: string;
 	readonly created_at: string;
 }
 /** One group as a list shows it, with its permissions. */
-export interface AccessGroupWire {
+export interface AccessGroup {
 	readonly resource_id: string;
 	readonly name: string;
 	readonly permissions: readonly Permission[];
@@ -200,13 +200,13 @@ export interface UserCreateRequest {
 }
 /** `GET /users`: live users only. */
 export interface UserListResponse {
-	readonly users: readonly AccessUserWire[];
+	readonly users: readonly AccessUser[];
 }
 /** `GET /users/:id` (`:id` is the name): the user's groups, effective permissions and live keys. */
-export interface UserGetResponse extends AccessUserWire {
+export interface UserGetResponse extends AccessUser {
 	readonly groups: readonly string[];
 	readonly permissions: readonly Permission[];
-	readonly keys: readonly AccessKeyWire[];
+	readonly keys: readonly AccessKey[];
 }
 /** `DELETE /users/:id`: the user is removed, and every key of the user is revoked in the same transaction. */
 export interface UserRemoveResponse {
@@ -220,14 +220,14 @@ export interface GroupCreateRequest {
 }
 /** `GET /groups`. */
 export interface GroupListResponse {
-	readonly groups: readonly AccessGroupWire[];
+	readonly groups: readonly AccessGroup[];
 }
 /**
  * `GET /groups/:id`, and the answer of every group write (`POST /groups` (201),
  * `PUT`/`DELETE /groups/:id/permissions/:permission`, `PUT`/`DELETE /groups/:id/users/:userId`):
  * the group as it is now, with its users' names.
  */
-export interface GroupGetResponse extends AccessGroupWire {
+export interface GroupGetResponse extends AccessGroup {
 	readonly users: readonly string[];
 }
 /** `DELETE /groups/:id`: the group and its memberships are gone; users and keys are untouched. */
@@ -256,13 +256,13 @@ export declare const KEY_LIST_QUERY: {
 };
 /** `GET /keys[?user=]`: live keys of the tenant, owner and user keys. */
 export interface KeyListResponse {
-	readonly keys: readonly AccessKeyWire[];
+	readonly keys: readonly AccessKey[];
 }
 /** `DELETE /keys/:id` (`:id` is the key's `resource_id`). */
 export interface KeyRevokeResponse {
 	readonly revoked: string;
 }
-interface WhoamiAccessWire {
+interface WhoamiAccess {
 	/** The calling key's `resource_id` (`key_…`). */
 	readonly key: string;
 	/** The key's user name; `null` = an owner key. */
@@ -525,7 +525,7 @@ export interface ApiErrorBody {
 	readonly reason: ApiErrorReason;
 	readonly [extra: string]: unknown;
 }
-interface ExplainedLimitWire {
+interface ExplainedLimit {
 	readonly column: string;
 	/** The tier's own value: a number, or `unlimited` when the tier sets none. */
 	readonly tier: number | "unlimited";
@@ -640,7 +640,7 @@ export interface CapacityReport {
 	readonly limits: readonly MonthlyLimitLine[];
 	readonly usage_command: string;
 }
-interface WhoamiLimitsWire {
+interface WhoamiLimits {
 	readonly max_tasks: number | null;
 	readonly max_running_vms: number | null;
 	/** The units the tenant's active runs may use at once; `usage.active_units` is what they use. */
@@ -654,7 +654,7 @@ interface WhoamiLimitsWire {
 	/** PLATFORM-WIDE, the same for every tenant: the most bytes a task sends BACK (result, error, chunk). */
 	readonly max_result_bytes: number;
 }
-interface WhoamiUsageWire {
+interface WhoamiUsage {
 	readonly task_count: number;
 	readonly active_runs: number;
 	/** The active runs' units: each run counts its preset's weight (`unit_weights`). */
@@ -673,16 +673,7 @@ interface WhoamiUsageWire {
 	 */
 	readonly api_requests_approx: number;
 }
-interface PolicyScopeWire {
-	/**
-	 * The limits that each server process applies on its own, by name. The published value is a floor: a
-	 * tenant is never given less than it, and may be given more.
-	 */
-	readonly per_brain: readonly string[];
-	/** A stable, machine-readable statement of what `per_brain` means, for a non-human client. */
-	readonly per_brain_semantics: "floor-per-orchestrator";
-}
-interface WhoamiCreditWire {
+interface WhoamiCredit {
 	readonly state: WalletState;
 	/** The credits available, 0 or more. */
 	readonly balance_credits: number;
@@ -701,29 +692,28 @@ export interface WhoamiResponse {
 		readonly version: number;
 	};
 	readonly bound_by: string;
-	readonly limits: WhoamiLimitsWire;
+	readonly limits: WhoamiLimits;
 	/** The units one run of each preset the tier allows uses (preset name → weight). */
 	readonly unit_weights: Readonly<Record<string, number>>;
 	/** The FULL resolved entitlement, rendered generically in wire-key order. `null` = unlimited. */
 	readonly policy: Readonly<Record<string, unknown>>;
 	/** What will ACTUALLY be enforced, by limit name. */
-	readonly enforced: readonly ExplainedLimitWire[];
-	readonly policy_scope: PolicyScopeWire;
+	readonly enforced: readonly ExplainedLimit[];
 	/** The calendar-month counters (the accounting month). Not what the monthly limits count. */
-	readonly usage: WhoamiUsageWire;
+	readonly usage: WhoamiUsage;
 	/** The two monthly limits of the current allowance period: used, limit, left, reset. */
 	readonly capacity: CapacityReport;
 	/**
 	 * The calling key, its user, the user's groups and the permissions the key holds. Set by `GET /whoami`
 	 * (a key). Absent on the web account page (a session, no key) and from an older server.
 	 */
-	readonly access?: WhoamiAccessWire;
+	readonly access?: WhoamiAccess;
 	/**
 	 * The workspace's credits; `null` when it has no wallet. Set by `GET /whoami` for a key that
 	 * holds `usage.read`. Absent for any other key, on the web account page (its own credits block)
 	 * and from an older server.
 	 */
-	readonly credit?: WhoamiCreditWire | null;
+	readonly credit?: WhoamiCredit | null;
 }
 /** `POST /tasks` (201). `revived` is `true` when the slug was a deleted task's and that same task is back. */
 export interface TaskCreateResponse {
@@ -732,7 +722,7 @@ export interface TaskCreateResponse {
 	readonly revived?: true;
 }
 /** One task as the API shows it. */
-export interface TaskWire {
+export interface Task {
 	readonly id: string;
 	readonly resource_id: string;
 	readonly tenant_id: string;
@@ -743,7 +733,7 @@ export interface TaskWire {
 }
 /** `GET /tasks`. */
 export interface TaskListResponse {
-	readonly tasks: readonly TaskWire[];
+	readonly tasks: readonly Task[];
 }
 /** `DELETE /tasks/:id` — the cascade, counted. */
 export interface TaskDeleteResponse {
@@ -770,7 +760,7 @@ export interface TaskDeletionPreviewResponse {
 	}[];
 }
 /** One deployment as the API shows it. The secret that signs its callback is never in it. */
-export interface DeploymentWire {
+export interface Deployment {
 	readonly id: string;
 	readonly resource_id: string;
 	readonly tenant_id: string;
@@ -792,7 +782,7 @@ export interface DeploymentWire {
 	readonly run_timeout_sec: number | null;
 	readonly run_deadline_sec: number | null;
 	/** The schedules the deploy's `task.yaml` declares, without their payloads; empty when it declares none. */
-	readonly declared_schedules: readonly DeclaredScheduleWire[];
+	readonly declared_schedules: readonly DeclaredSchedule[];
 	/** Why the async build failed; meaningful only while `status` is FAILED. */
 	readonly failure_reason: string | null;
 	readonly notify_url: string | null;
@@ -822,12 +812,12 @@ export interface DeploymentCreateResponse {
 }
 /** `GET /deployments` — the tenant's WHOLE image store footprint, whatever page was asked for. */
 export interface DeploymentListResponse {
-	readonly deployments: readonly DeploymentWire[];
+	readonly deployments: readonly Deployment[];
 	readonly tenant_total_bytes: number;
 	/** The tenant image store cap; `null` = unlimited. */
 	readonly tenant_limit_bytes: number | null;
 }
-interface DeploymentPackagesWire {
+interface DeploymentPackages {
 	/** `build.system_packages`, normalised (sorted, duplicates removed). */
 	readonly names: readonly string[];
 	/**
@@ -843,10 +833,10 @@ interface DeploymentPackagesWire {
  * `GET /deployments/:id` — the projection, plus per-request fields (also the build poll target).
  * `GET /tasks/:id/deployments/current` answers the same body for the task's newest READY deployment.
  */
-export interface DeploymentGetResponse extends DeploymentWire {
+export interface DeploymentGetResponse extends Deployment {
 	readonly integrity: "ok" | "missing" | "building" | "failed";
 	/** `null` when the deployment names no system packages. */
-	readonly system_packages: DeploymentPackagesWire | null;
+	readonly system_packages: DeploymentPackages | null;
 }
 /** `DELETE /deployments/:id` — the cascade, counted. */
 export interface DeploymentDeleteResponse {
@@ -858,7 +848,7 @@ export interface DeploymentDeleteResponse {
 	};
 }
 /**
- * Why the platform, not the owner, cancelled a run. `RunWire.cancel_cause` shows it only on a CANCELLED
+ * Why the platform, not the owner, cancelled a run. `RunAnswer.cancel_cause` shows it only on a CANCELLED
  * run: a run that posts its result in its grace time ends COMPLETED or FAILED.
  */
 export declare const RUN_CANCEL_CAUSE: {
@@ -866,7 +856,7 @@ export declare const RUN_CANCEL_CAUSE: {
 };
 export type RunCancelCause = (typeof RUN_CANCEL_CAUSE)[keyof typeof RUN_CANCEL_CAUSE];
 /** One run as the API shows it. */
-export interface RunWire {
+export interface RunAnswer {
 	readonly id: string;
 	readonly resource_id: string;
 	readonly correlation_id: string | null;
@@ -960,7 +950,7 @@ export interface RunScheduledResponse {
 }
 /** `GET /runs` — rows under the named key. */
 export interface RunListResponse {
-	readonly runs: readonly RunWire[];
+	readonly runs: readonly RunAnswer[];
 }
 interface RunLogsResponse {
 	readonly run_id: string;
@@ -1001,7 +991,7 @@ export interface RunCancelResponse {
 	};
 }
 /** One VM as `GET /vms` and `GET /vms/:id` show it. `nature` and `guest` are for display. */
-export interface VmWire {
+export interface Vm {
 	readonly vm_id: string;
 	readonly tenant_id: string;
 	readonly deployment_id: string;
@@ -1023,7 +1013,7 @@ export interface VmWire {
 	readonly guest: unknown;
 }
 /** A pin whose VM did not survive a restart: a record, not a VM. */
-export interface LostPinWire {
+export interface LostPin {
 	readonly vm_id: string;
 	readonly tenant_id: string;
 	readonly deployment_id: string;
@@ -1034,14 +1024,13 @@ export interface LostPinWire {
 	readonly lost_at: string | null;
 }
 /** An active pin whose VM is not in `vms`: which server process holds it, and when that process was last seen. */
-export interface RemotePinWire {
+export interface RemotePin {
 	readonly vm_id: string;
 	readonly tenant_id: string;
 	readonly deployment_id: string;
 	readonly task_slug: string;
 	readonly boot_fingerprint: string;
 	readonly state: string;
-	readonly driven_by_this_brain: boolean;
 	readonly pinned_at: string;
 	readonly driver_id: string | null;
 	readonly driver_seen_at: string | null;
@@ -1049,17 +1038,16 @@ export interface RemotePinWire {
 }
 /** `GET /vms` — every ACTIVE pin is named exactly once: in `vms` or in `remote_pins`. */
 export interface VmListResponse {
-	readonly vms: readonly VmWire[];
-	readonly lost_pins: readonly LostPinWire[];
-	readonly remote_pins: readonly RemotePinWire[];
+	readonly vms: readonly Vm[];
+	readonly lost_pins: readonly LostPin[];
+	readonly remote_pins: readonly RemotePin[];
 }
-/** `DELETE /vms/:id`. The last three keys only for a pin whose VM is not in `vms`. */
+/** `DELETE /vms/:id`. The optional keys only for a pin whose VM is not in `vms`. */
 export interface VmDeleteResponse {
 	readonly deleted: {
 		readonly vm_id: string;
 		readonly residency: string;
 		readonly failed_runs: number;
-		readonly driven_by_this_brain?: boolean;
 		readonly pin_already_released?: boolean;
 		readonly teardown?: string;
 	};
@@ -1079,7 +1067,7 @@ export interface HookCreateResponse {
 	readonly secret_redacted?: true;
 }
 /** One hook as the list and `GET /hooks/:id` show it: never the secret. `id` is the `after_id` page cursor. */
-export interface HookWire {
+export interface HookAnswer {
 	readonly id: string;
 	readonly task_id: string;
 	readonly resource_id: string;
@@ -1090,7 +1078,7 @@ export interface HookWire {
 }
 /** `GET /tasks/:id/hooks` — one page, oldest first. */
 export interface HookListResponse {
-	readonly hooks: readonly HookWire[];
+	readonly hooks: readonly HookAnswer[];
 }
 /** The `PUT /deployments/:id/notify` body. `url: null` clears the target; a URL needs the signing `secret`. */
 export interface NotifySetRequest {
@@ -1115,7 +1103,7 @@ export interface SecretGetResponse {
 	readonly updated_at: string;
 }
 /** A pending one-time schedule. */
-export interface OnceScheduleWire {
+export interface OnceSchedule {
 	readonly kind: "once";
 	readonly schedule_id: string;
 	readonly deployment_id: string | null;
@@ -1147,7 +1135,7 @@ interface ScheduleRunFields {
 	readonly execution?: unknown;
 }
 type ScheduleRunSettings = Omit<ScheduleRunFields, "payload">;
-interface DeclaredScheduleWire {
+interface DeclaredSchedule {
 	readonly name: string;
 	readonly cron: string;
 	readonly timezone: string;
@@ -1181,7 +1169,7 @@ export interface SchedulePreviewRequest {
 	readonly timezone?: string;
 }
 /** A recurring schedule. `next_fire_at` is the slot it fires next while `active`. */
-export interface CronScheduleWire {
+export interface CronSchedule {
 	readonly kind: "cron";
 	readonly schedule_id: string;
 	readonly task_id: string;
@@ -1209,17 +1197,17 @@ export interface CronScheduleWire {
 	readonly created_at: string;
 	readonly updated_at: string;
 }
-export type ScheduleWire = OnceScheduleWire | CronScheduleWire;
+export type ScheduleAnswer = OnceSchedule | CronSchedule;
 /** `GET /schedules` — the pending one-time schedules (soonest first), then the recurring ones (oldest first). */
 export interface ScheduleListResponse {
-	readonly schedules: readonly ScheduleWire[];
+	readonly schedules: readonly ScheduleAnswer[];
 }
 /**
  * One recurring schedule: `POST /schedules` (201), `GET` and `PATCH /schedules/:id`. `run_settings`
  * holds only the run fields the tenant gave; an absent one takes the served deployment's value at
  * fire time.
  */
-export interface ScheduleDetailResponse extends CronScheduleWire {
+export interface ScheduleDetailResponse extends CronSchedule {
 	readonly run_settings: ScheduleRunSettings;
 	/**
 	 * The next fire times of the expression from now, in UTC ISO-8601. Empty unless `status` is
@@ -1294,7 +1282,7 @@ declare const CREDIT_HISTORY_KINDS: readonly [
 	"chargeback"
 ];
 type CreditHistoryKind = (typeof CREDIT_HISTORY_KINDS)[number];
-interface CreditHistoryWire {
+interface CreditHistory {
 	/** `YYYY-MM-DD`, UTC. */
 	readonly day: string;
 	readonly kind: CreditHistoryKind;
@@ -1360,7 +1348,7 @@ export interface TimelineEvent {
  * (`GET /runs/:id/logs?from_offset=`) is the one source of it.
  */
 export interface RunTimelineResponse {
-	readonly run: RunWire;
+	readonly run: RunAnswer;
 	readonly events: readonly TimelineEvent[];
 	/**
 	 * The events after `events` that may still have earlier events landing before them: shown at once
@@ -1390,7 +1378,7 @@ export interface RunTimelineResponse {
 export interface RunOutputResponse extends RunLogsResponse {
 	readonly next_offset: number;
 }
-interface UsageDayWire {
+interface UsageDay {
 	/** `YYYY-MM-DD`, UTC. */
 	readonly day: string;
 	/** Runs that ended this day, by terminal status. A status that is absent is zero. */
@@ -1425,11 +1413,11 @@ export interface UsageSeriesResponse {
 	 * The credit history, newest first, at most 30 rows, whatever `days` is; `null` when
 	 * the workspace has no wallet.
 	 */
-	readonly credit_history: readonly CreditHistoryWire[] | null;
+	readonly credit_history: readonly CreditHistory[] | null;
 	/** Oldest first, one entry per day. */
-	readonly series: readonly UsageDayWire[];
+	readonly series: readonly UsageDay[];
 }
-interface FailingTaskWire {
+interface FailingTask {
 	readonly task_name: string | null;
 	readonly failures: number;
 }
@@ -1438,7 +1426,7 @@ export interface FailuresResponse {
 	/** Every class is present; zero when none failed that way. */
 	readonly by_class: Readonly<Record<FailureClass, number>>;
 	/** At most 10 tasks, most failures first. The `cancelled` class is not counted here. */
-	readonly top_tasks: readonly FailingTaskWire[];
+	readonly top_tasks: readonly FailingTask[];
 }
 declare const NOTIFICATION_KINDS: readonly [
 	"limit.reached",
@@ -1512,7 +1500,7 @@ type NotificationAction = {
  * One row as a tenant reads it. `title` and `text` are worded by the server from closed templates
  * at read time, so a wording fix reaches old rows too.
  */
-export interface NotificationWire {
+export interface Notification {
 	/** The public id, `ntf_…`. */
 	readonly id: string;
 	readonly kind: NotificationKind;
@@ -1534,7 +1522,7 @@ export interface NotificationWire {
 }
 /** One page of the list, newest `last_at` first. */
 export interface NotificationsResponse {
-	readonly items: readonly NotificationWire[];
+	readonly items: readonly Notification[];
 	/** Send it back as `cursor` for the older rows; `null` on the last page. */
 	readonly next_cursor: string | null;
 	/** When the list was read. "Mark all read" sends it back, so a row that came later stays unread. */

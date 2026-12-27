@@ -4,7 +4,7 @@ import {
   type NotificationFilter,
   type NotificationKind,
   type NotificationsResponse,
-  type NotificationWire,
+  type Notification,
 } from '../generated/shared.js';
 import { checkedFilters, type CallOptions } from '../core/options.js';
 import { pagedList, type List, type PageParams } from '../core/paging.js';
@@ -18,7 +18,7 @@ export interface NotificationListParams extends PageParams {
 
 export interface Notifications {
   /** Newest first. A key can read them; only a signed-in person can mark them as read. */
-  list(params?: NotificationListParams, options?: CallOptions): List<NotificationWire>;
+  list(params?: NotificationListParams, options?: CallOptions): List<Notification>;
 }
 
 export function createNotifications(api: Transport): Notifications {

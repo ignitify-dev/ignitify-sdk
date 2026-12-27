@@ -2,9 +2,9 @@
 import {
   KEY_LIST_QUERY,
   TENANT_PATHS,
-  type AccessGroupWire,
-  type AccessKeyWire,
-  type AccessUserWire,
+  type AccessGroup,
+  type AccessKey,
+  type AccessUser,
   type GroupCreateRequest,
   type GroupDeleteResponse,
   type GroupGetResponse,
@@ -24,10 +24,10 @@ import type { ApiCall, Transport } from '../http.js';
 
 /** A user is a name that holds keys, for example one application. It never signs in. */
 export interface Users {
-  create(params: UserCreateRequest, options?: CallOptions): Promise<AccessUserWire>;
+  create(params: UserCreateRequest, options?: CallOptions): Promise<AccessUser>;
   /** With its groups, its keys, and the permissions of all its groups together. */
   get(name: string, options?: CallOptions): Promise<UserGetResponse>;
-  list(options?: CallOptions): Promise<readonly AccessUserWire[]>;
+  list(options?: CallOptions): Promise<readonly AccessUser[]>;
   /** Revokes the user's keys too. */
   delete(name: string, options?: CallOptions): Promise<UserRemoveResponse>;
 }
@@ -41,7 +41,7 @@ export type GroupCreateParams = Omit<GroupCreateRequest, 'permissions'> & {
 export interface Groups {
   create(params: GroupCreateParams, options?: CallOptions): Promise<GroupGetResponse>;
   get(name: string, options?: CallOptions): Promise<GroupGetResponse>;
-  list(options?: CallOptions): Promise<readonly AccessGroupWire[]>;
+  list(options?: CallOptions): Promise<readonly AccessGroup[]>;
   /** Its users and their keys stay. */
   delete(name: string, options?: CallOptions): Promise<GroupDeleteResponse>;
   grant(name: string, permission: Permission, options?: CallOptions): Promise<GroupGetResponse>;
@@ -54,9 +54,9 @@ export interface Groups {
 export interface Keys {
   /** `raw_key` is shown once; `null` only when an answer was lost: revoke the key and create another. */
   create(params: KeyCreateRequest, options?: CallOptions): Promise<KeyCreateResponse>;
-  get(keyId: string, options?: CallOptions): Promise<AccessKeyWire>;
+  get(keyId: string, options?: CallOptions): Promise<AccessKey>;
   /** Owner keys and user keys. `user`: only the keys of this user. */
-  list(params?: { readonly user?: string | undefined }, options?: CallOptions): Promise<readonly AccessKeyWire[]>;
+  list(params?: { readonly user?: string | undefined }, options?: CallOptions): Promise<readonly AccessKey[]>;
   revoke(keyId: string, options?: CallOptions): Promise<KeyRevokeResponse>;
 }
 

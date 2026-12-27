@@ -8,7 +8,7 @@ import {
   placeOutputPage,
   TENANT_PATHS,
   type RunOutputResponse,
-  type RunWire,
+  type RunAnswer,
 } from '../generated/shared.js';
 import { ConnectionError } from '../core/errors.js';
 import { hasReason } from '../core/failure.js';
@@ -47,11 +47,11 @@ export async function* readOutput(
 
 /** What one round of a follow found. `run` is read AFTER the page. */
 type Round =
-  | { readonly kind: 'page'; readonly page: RunOutputResponse; readonly run: RunWire }
+  | { readonly kind: 'page'; readonly page: RunOutputResponse; readonly run: RunAnswer }
   /** The run has no output to read yet, or will never have one. */
-  | { readonly kind: 'nothing'; readonly run: RunWire }
+  | { readonly kind: 'nothing'; readonly run: RunAnswer }
   /** The run has another VM now, so what was read belongs to an output that is gone. */
-  | { readonly kind: 'moved'; readonly run: RunWire };
+  | { readonly kind: 'moved'; readonly run: RunAnswer };
 
 /**
  * The output until the run ended and all of it was read.
@@ -67,8 +67,8 @@ export async function* followOutput(
   startWatch: () => Watch,
 ): AsyncGenerator<RunOutputResponse> {
   const watch = startWatch();
-  const readRun = (limits: TryOptions): Promise<RunWire> =>
-    api.once<RunWire>({ method: 'GET', path: TENANT_PATHS.RUN_BY_ID(runId), answerHas: 'resource_id' }, limits);
+  const readRun = (limits: TryOptions): Promise<RunAnswer> =>
+    api.once<RunAnswer>({ method: 'GET', path: TENANT_PATHS.RUN_BY_ID(runId), answerHas: 'resource_id' }, limits);
 
   async function round(limits: TryOptions, vmId: string | null, from: number): Promise<Round> {
     let page: RunOutputResponse | null = null;

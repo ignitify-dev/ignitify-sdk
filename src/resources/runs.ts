@@ -13,7 +13,7 @@ import {
   type RunScheduledResponse,
   type RunStatus,
   type RunSubmittedResponse,
-  type RunWire,
+  type RunAnswer,
   type TenantFailure,
   type TimelineEvent,
 } from '../generated/shared.js';
@@ -85,7 +85,7 @@ export interface StartedRun {
 }
 
 /** A run. */
-export type Run = Omit<RunWire, 'payload'> & {
+export type Run = Omit<RunAnswer, 'payload'> & {
   /** What the run was started with, inside a record of the platform: your value is `payload.payload`. */
   readonly payload: unknown;
   /** `run_…`, the same as `resource_id`: the name that `start` and a callback use. */
@@ -181,7 +181,8 @@ export function createRuns(api: Transport): Runs {
     const path = pathOf(runId);
     const watch = createWatch({ id: runId, signal, maxWaitMs, defaultMaxWaitMs: RUN_MAX_WAIT_MS });
     const { action, view } = await watch.until({
-      read: async (limits) => runOf(await api.once<RunWire>({ method: 'GET', path, answerHas: 'resource_id' }, limits)),
+      read: async (limits) =>
+        runOf(await api.once<RunAnswer>({ method: 'GET', path, answerHas: 'resource_id' }, limits)),
       decide: (run, elapsedMs, attempt) => {
         const maxMs = elapsedMs < RUN_WAIT.LONG_AFTER_MS ? RUN_WAIT.MAX_MS : RUN_WAIT.LONG_MAX_MS;
         const budget = { BASE_MS: RUN_WAIT.BASE_MS, MAX_MS: maxMs, TIMEOUT_MS: watch.maxWaitMs };
@@ -213,7 +214,7 @@ export function createRuns(api: Transport): Runs {
     },
     get: async (runId, options) => {
       const call = { method: 'GET', path: pathOf(runId), answerHas: 'resource_id' } as const;
-      return runOf(await api.json<RunWire>(call, options));
+      return runOf(await api.json<RunAnswer>(call, options));
     },
     list: (params = {}, options) => {
       const { status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id } = params;
@@ -282,4 +283,4 @@ function startCall(params: RunParams, at?: string): Omit<ApiCall, 'answerHas'> {
 }
 
 /** A run as the SDK gives it: with the public id under the name that `start` and a callback use. */
-const runOf = (row: RunWire): Run => ({ ...row, run_id: row.resource_id });
+const runOf = (row: RunAnswer): Run => ({ ...row, run_id: row.resource_id });

@@ -5,7 +5,7 @@ import {
   type DeploymentGetResponse,
   type DeploymentListResponse,
   type DeploymentLogsResponse,
-  type DeploymentWire,
+  type Deployment,
   type NotifySetResponse,
   type PackageAdviceRequest,
   type PackageAdviceResponse,
@@ -28,7 +28,7 @@ export interface Deployments {
   /** The newest READY one: what hooks, recurring schedules and `runs.start({ task })` use. */
   current(task: string, options?: CallOptions): Promise<DeploymentGetResponse>;
   /** `task_id`: the slug or an id of a task. */
-  list(params?: PageParams & { readonly task_id?: string | undefined }, options?: CallOptions): List<DeploymentWire>;
+  list(params?: PageParams & { readonly task_id?: string | undefined }, options?: CallOptions): List<Deployment>;
   /** @throws BuildFailedError when the build fails. */
   wait(deploymentId: string, options?: WaitOptions<DeploymentGetResponse>): Promise<DeploymentGetResponse>;
   /** The build output. It stays on the build machine, so it can be gone (410). */

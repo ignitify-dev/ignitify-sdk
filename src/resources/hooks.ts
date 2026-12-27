@@ -1,4 +1,4 @@
-import { TENANT_PATHS, type HookCreateResponse, type HookListResponse, type HookWire } from '../generated/shared.js';
+import { TENANT_PATHS, type HookCreateResponse, type HookListResponse, type HookAnswer } from '../generated/shared.js';
 import { pathPart, type CallOptions } from '../core/options.js';
 import { rowList, type List, type PageParams } from '../core/paging.js';
 import type { Transport } from '../http.js';
@@ -7,7 +7,7 @@ import type { Transport } from '../http.js';
 export type HookCreated = HookCreateResponse;
 
 /** `url` is absolute. `secret_name` is the name from `webhook.secret` in task.yaml; `null` for a hook made by hand. */
-export type Hook = HookWire & { readonly url: string };
+export type Hook = HookAnswer & { readonly url: string };
 
 /** The parameter `task` is the slug or an id of the task; `hookId` is the `resource_id` of a hook. */
 export interface Hooks {
@@ -42,7 +42,7 @@ export function createHooks(api: Transport): Hooks {
       });
     },
     get: async (hookId, options) =>
-      withUrl(await api.json<HookWire>({ method: 'GET', path: pathOf(hookId), answerHas: 'hook_id' }, options)),
+      withUrl(await api.json<HookAnswer>({ method: 'GET', path: pathOf(hookId), answerHas: 'hook_id' }, options)),
     delete: async (hookId, options) => {
       const call = { method: 'DELETE', path: pathOf(hookId), answerHas: 'deleted' } as const;
       await api.json<{ readonly deleted: unknown }>(call, options);

@@ -7,7 +7,7 @@ import {
   type ScheduleOverlap,
   type SchedulePreviewResponse,
   type ScheduleUpdateRequest,
-  type ScheduleWire,
+  type ScheduleAnswer,
 } from '../generated/shared.js';
 import { pathPart, type CallOptions, type IdempotentOptions } from '../core/options.js';
 import type { Transport } from '../http.js';
@@ -50,7 +50,7 @@ export interface SchedulePreviewParams {
 /** A recurring schedule. `name` is its name in task.yaml, `null` for one made by hand. */
 export type Schedule = ScheduleDetailResponse;
 /** `kind: 'once'` is a run of `runs.schedule` that did not start yet; `kind: 'cron'` is a recurring schedule. */
-export type ScheduleListItem = ScheduleWire;
+export type ScheduleListItem = ScheduleAnswer;
 
 export interface Schedules {
   /** Both kinds, all rows: the API has no pages here. */

@@ -149,8 +149,8 @@ Guide: [Schedules](schedules.md)
 | Call                          | Needs         | Gives                                                                                     |
 | :---------------------------- | :------------ | :---------------------------------------------------------------------------------------- |
 | `tasks.create({ slug })`      | `tasks.write` | `TaskCreateResponse`: `task_id`. The slug of a deleted task brings that task back         |
-| `tasks.get(task)`             | `tasks.read`  | `TaskWire`: `id`, `slug`                                                                  |
-| `tasks.list(PageParams?)`     | `tasks.read`  | `List<TaskWire>`                                                                          |
+| `tasks.get(task)`             | `tasks.read`  | `Task`: `id`, `slug`                                                                      |
+| `tasks.list(PageParams?)`     | `tasks.read`  | `List<Task>`                                                                              |
 | `tasks.deletionPreview(task)` | `tasks.read`  | What a delete would take: `deployments`, `runs`, `live_runs`                              |
 | `tasks.delete(task)`          | `tasks.write` | `TaskDeleteResponse`. ⚠️ Takes its deployments, runs, webhooks and schedules too, at once |
 
@@ -164,7 +164,7 @@ To make one, see [Deploy](#deploy).
 | :------------------------------------------------------ | :------------------ | :----------------------------------------------------------------- |
 | `deployments.get(deploymentId)`                         | `deployments.read`  | `DeploymentGetResponse`: `status`, `failure_reason`                |
 | `deployments.current(task)`                             | `deployments.read`  | The newest ready one, which a new run uses                         |
-| `deployments.list({ task_id?, limit?, cursor? }?)`      | `deployments.read`  | `List<DeploymentWire>`. `task_id` takes the slug too               |
+| `deployments.list({ task_id?, limit?, cursor? }?)`      | `deployments.read`  | `List<Deployment>`. `task_id` takes the slug too                   |
 | `deployments.wait(deploymentId, WaitOptions?)`          | `deployments.read`  | The ready deployment, or a `BuildFailedError`                      |
 | `deployments.logs(deploymentId)`                        | `deployments.read`  | The build output in `bytes`. It can be gone later (410)            |
 | `deployments.delete(deploymentId)`                      | `deployments.write` | `DeploymentDeleteResponse`. ⚠️ Takes its runs and its MicroVMs too |
@@ -201,11 +201,11 @@ A task reads them as `ctx.secrets`. No call gives a value back.
 
 ## vms
 
-| Call                            | Needs        | Gives                                                                 |
-| :------------------------------ | :----------- | :-------------------------------------------------------------------- |
-| `vms.list(params?)`             | `runs.read`  | `List<VmWire, VmPage>`. A page also has `lost_pins` and `remote_pins` |
-| `vms.get(vmId)`                 | `runs.read`  | `VmWire`: `state`, `idle_ms`, `task_slug`                             |
-| `vms.delete(vmId, { force? }?)` | `runs.write` | `VmDeleteResponse`. ⚠️ Its live runs end as `FAILED`                  |
+| Call                            | Needs        | Gives                                                             |
+| :------------------------------ | :----------- | :---------------------------------------------------------------- |
+| `vms.list(params?)`             | `runs.read`  | `List<Vm, VmPage>`. A page also has `lost_pins` and `remote_pins` |
+| `vms.get(vmId)`                 | `runs.read`  | `Vm`: `state`, `idle_ms`, `task_slug`                             |
+| `vms.delete(vmId, { force? }?)` | `runs.write` | `VmDeleteResponse`. ⚠️ Its live runs end as `FAILED`              |
 
 `VmListParams`: `task_name?`, `deployment_id?`, `preset?`, `residency?` (`auto` or `pinned`), `older_than?` (for example `15m`), and those of a [list](#lists).
 
@@ -223,9 +223,9 @@ A task reads them as `ctx.secrets`. No call gives a value back.
 
 ## notifications
 
-| Call                          | Needs        | Gives                                                                       |
-| :---------------------------- | :----------- | :-------------------------------------------------------------------------- |
-| `notifications.list(params?)` | `usage.read` | `List<NotificationWire>`, newest first: `kind`, `severity`, `title`, `text` |
+| Call                          | Needs        | Gives                                                                   |
+| :---------------------------- | :----------- | :---------------------------------------------------------------------- |
+| `notifications.list(params?)` | `usage.read` | `List<Notification>`, newest first: `kind`, `severity`, `title`, `text` |
 
 `NotificationListParams`: `filter?` (`all`, `unread` or `open`), `kind?` (for example `schedule.missed`), and those of a [list](#lists).
 
@@ -235,21 +235,21 @@ These calls need an **owner key**: with another key the reason is `owner-require
 
 | Call                                   | Gives                                                             |
 | :------------------------------------- | :---------------------------------------------------------------- |
-| `users.create({ name })`               | `AccessUserWire`                                                  |
+| `users.create({ name })`               | `AccessUser`                                                      |
 | `users.get(name)`                      | `UserGetResponse`: its `groups`, `keys` and all its `permissions` |
-| `users.list()`                         | An array of `AccessUserWire`                                      |
+| `users.list()`                         | An array of `AccessUser`                                          |
 | `users.delete(name)`                   | `UserRemoveResponse`. ⚠️ Revokes its keys too                     |
 | `groups.create({ name, permissions })` | `GroupGetResponse`                                                |
 | `groups.get(name)`                     | `GroupGetResponse`: `permissions`, `users`                        |
-| `groups.list()`                        | An array of `AccessGroupWire`                                     |
+| `groups.list()`                        | An array of `AccessGroup`                                         |
 | `groups.delete(name)`                  | `GroupDeleteResponse`. Its users and their keys stay              |
 | `groups.grant(name, permission)`       | `GroupGetResponse`. Works at once for all keys of its users       |
 | `groups.revoke(name, permission)`      | `GroupGetResponse`. The same                                      |
 | `groups.addUser(name, user)`           | `GroupGetResponse`                                                |
 | `groups.removeUser(name, user)`        | `GroupGetResponse`                                                |
 | `keys.create({ user, label })`         | `KeyCreateResponse`: the key in `raw_key`, **only this once**     |
-| `keys.get(keyId)`                      | `AccessKeyWire`: `last_used_at`, never the key                    |
-| `keys.list({ user? }?)`                | An array of `AccessKeyWire`                                       |
+| `keys.get(keyId)`                      | `AccessKey`: `last_used_at`, never the key                        |
+| `keys.list({ user? }?)`                | An array of `AccessKey`                                           |
 | `keys.revoke(keyId)`                   | `KeyRevokeResponse`                                               |
 
 **Reasons:** `name-taken`, `user-not-found`, `group-not-found`, `key-not-found`, `api-key-quota`, `unknown-permission`.
@@ -289,6 +289,6 @@ These reasons can come from every call: `key-invalid`, `permission-denied`, `rat
 
 Each type that a call takes or gives has a name that you can import, so you can wrap any call.
 
-From `@ignitify/sdk`, besides the names above: `ApiErrorReason`, `CapacityReport`, `CronScheduleWire`, `DeploymentLogsResponse`, `Deployments`, `GroupCreateParams`, `Groups`, `HookCreateResponse`, `Hooks`, `KeyCreateRequest`, `Keys`, `LostPinWire`, `NotificationFilter`, `NotificationKind`, `Notifications`, `NotifyParams`, `NotifySetResponse`, `OnceScheduleWire`, `PackageAdviceRequest`, `PackageAdviceResponse`, `Page`, `PayloadOf`, `RemotePinWire`, `ResultOf`, `RunNotice`, `RunOutputResponse`, `RunParams`, `RunSettings`, `RunStatus`, `Runs`, `ScheduleDetailResponse`, `ScheduleListItem`, `ScheduleOverlap`, `SchedulePreviewParams`, `SchedulePreviewResponse`, `ScheduleStatus`, `Schedules`, `SecretGetResponse`, `SecretSetRequest`, `Secrets`, `SignWebhookParams`, `TaskDeletionPreviewResponse`, `TaskModule`, `Tasks`, `TypedTask`, `Usage`, `UsageAxis`, `UserCreateRequest`, `Users`, `VerifyCallbackParams`, `Vms`.
+From `@ignitify/sdk`, besides the names above: `ApiErrorReason`, `CapacityReport`, `CronSchedule`, `DeploymentLogsResponse`, `Deployments`, `GroupCreateParams`, `Groups`, `HookCreateResponse`, `Hooks`, `KeyCreateRequest`, `Keys`, `LostPin`, `NotificationFilter`, `NotificationKind`, `Notifications`, `NotifyParams`, `NotifySetResponse`, `OnceSchedule`, `PackageAdviceRequest`, `PackageAdviceResponse`, `Page`, `PayloadOf`, `RemotePin`, `ResultOf`, `RunNotice`, `RunOutputResponse`, `RunParams`, `RunSettings`, `RunStatus`, `Runs`, `ScheduleDetailResponse`, `ScheduleListItem`, `ScheduleOverlap`, `SchedulePreviewParams`, `SchedulePreviewResponse`, `ScheduleStatus`, `Schedules`, `SecretGetResponse`, `SecretSetRequest`, `Secrets`, `SignWebhookParams`, `TaskDeletionPreviewResponse`, `TaskModule`, `Tasks`, `TypedTask`, `Usage`, `UsageAxis`, `UserCreateRequest`, `Users`, `VerifyCallbackParams`, `Vms`.
 
 From `@ignitify/sdk/deploy`: all names of [Deploy](#deploy), and `CapacityReport`, `DeploymentCreateResponse`, `Ignitify`.
