@@ -28,7 +28,7 @@ export type Failure =
   /** No usable answer. The server may have done the work. */
   | { readonly kind: 'lost'; readonly detail: string };
 
-/** Error codes of a connection that was never made. */
+/** Error codes of a connection that was never made, unless the system call shows that there was one. */
 const NOT_SENT_CODES: ReadonlySet<string> = new Set([
   'ECONNREFUSED',
   'EHOSTUNREACH',
@@ -37,6 +37,8 @@ const NOT_SENT_CODES: ReadonlySet<string> = new Set([
   'EAI_AGAIN',
   'UND_ERR_CONNECT_TIMEOUT',
 ]);
+
+const AFTER_CONNECT: ReadonlySet<unknown> = new Set(['read', 'write', 'send']);
 
 const HTTP = { REQUEST_TIMEOUT: 408, SERVER_ERROR: 500, UNAVAILABLE: 503 } as const;
 
@@ -57,7 +59,8 @@ export function failureOf(error: unknown, nowMs: number): Failure {
   if (error instanceof RequestTimeoutError) return { kind: 'lost', detail: 'the time limit of one try' };
   if (error instanceof SyntaxError) return { kind: 'lost', detail: 'the answer is not JSON' };
   const word = errorWord(error);
-  return { kind: NOT_SENT_CODES.has(word) ? 'not-sent' : 'lost', detail: word };
+  const notSent = NOT_SENT_CODES.has(word) && !AFTER_CONNECT.has(systemCall(error));
+  return { kind: notSent ? 'not-sent' : 'lost', detail: word };
 }
 
 /**
@@ -68,6 +71,12 @@ function errorWord(error: unknown): string {
   const cause = isRecord(error) ? error['cause'] : undefined;
   const words = [isRecord(cause) && cause['code'], isRecord(error) && error['code'], isRecord(error) && error['name']];
   return words.find((word): word is string => typeof word === 'string' && /^\w{1,64}$/.test(word)) ?? 'unknown error';
+}
+
+/** What a connection was doing when it broke, when the error says it. */
+function systemCall(error: unknown): unknown {
+  if (!isRecord(error)) return undefined;
+  return isRecord(error['cause']) ? error['cause']['syscall'] : error['syscall'];
 }
 
 /** Can the server have done the work of a try that failed like this? */

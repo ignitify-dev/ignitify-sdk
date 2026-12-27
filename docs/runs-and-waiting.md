@@ -47,7 +47,7 @@ const run = await ignitify.runs.wait(runId, { maxWaitMs: 5 * 60_000 });
 
 - **`FAILED` and `CANCELLED` are results, not exceptions.** Check `status` before you use `result`: for a run that failed, `result` holds the error.
 - A wait ends after `maxWaitMs`: 30 minutes by default. It then throws a `WaitTimeoutError`. The run goes on. Wait again with `error.id`.
-- `signal` also stops the wait and not the run. It throws the reason of your signal. To stop the run, call `runs.cancel`.
+- `signal` also stops the wait and not the run. It throws the reason of your signal. After an abort of `start` or `startAndWait`, the run may exist: start it again only with the same `idempotencyKey`. To stop the run, call `runs.cancel`.
 - A wait goes on through a short outage. It gives up only after at least three failed reads in a row over 60 seconds.
 - `onUpdate` gets each answer that the wait reads. A fast task can end between two reads, so do not expect every status or every `progress` value.
 

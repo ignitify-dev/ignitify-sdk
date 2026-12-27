@@ -27,7 +27,10 @@ export interface ClientOptions {
 }
 
 export interface CallOptions {
-  /** Stops this call on the client. It never stops work on the server. */
+  /**
+   * Stops this call on the client. It never stops work on the server: after an abort of a start, the run may exist.
+   * Start it again only with the same `idempotencyKey`.
+   */
   readonly signal?: AbortSignal | undefined;
   /** The limit of ONE try. */
   readonly timeoutMs?: number | undefined;
@@ -44,7 +47,7 @@ export interface IdempotentOptions extends CallOptions {
 }
 
 export interface WaitOptions<V> {
-  /** Stops the wait, not the work. */
+  /** Stops the wait, not the work. In `startAndWait` it can also stop the start: the run may then exist. */
   readonly signal?: AbortSignal | undefined;
   /** Default: 30 minutes for a run, 15 minutes for a build. After it: `WaitTimeoutError`. */
   readonly maxWaitMs?: number | undefined;
@@ -132,6 +135,13 @@ export function pathPart(name: string, value: string): string {
     throw new TypeError(`${name} must be the id or the name of one thing`);
   }
   return value;
+}
+
+/** The filters of a list. An empty one would not go out, so the answer would be ALL rows: a loop that deletes them must not get that. */
+export function checkedFilters<T extends Readonly<Record<string, string | undefined>>>(filters: T): T {
+  const wrong = Object.entries(filters).find(([, value]) => value !== undefined && !value);
+  if (wrong) throw new TypeError(`${wrong[0]} is empty: leave the filter out to get all rows`);
+  return filters;
 }
 
 export function checkedIdempotencyKey(key: string): string {

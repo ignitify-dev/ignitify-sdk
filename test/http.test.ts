@@ -119,6 +119,32 @@ describe('mayHaveApplied', () => {
   });
 });
 
+describe('a 2xx with no id', () => {
+  const at = '2027-01-31T09:00:00Z';
+  it.each(['', 'null', '{}', '{"resource_id":7,"schedule_id":""}'])('%j is no success', async (text) => {
+    const lost = { name: 'ConnectionError', mayHaveApplied: true };
+    const { runs } = clientOf(script(new Response(text, { status: 201 })));
+    expect(await errorOf(runs.start(START))).toMatchObject(lost);
+    expect(await errorOf(runs.startAndWait(START))).toMatchObject(lost);
+    expect(await errorOf(runs.schedule({ ...START, at }))).toMatchObject(lost);
+  });
+});
+
+describe('a host that cannot be reached', () => {
+  const unreachable = (code: string, syscall: string) => new TypeError('fetch failed', { cause: { code, syscall } });
+  it.each([
+    ['EHOSTUNREACH', 'connect', false],
+    ['EHOSTUNREACH', 'read', true],
+    ['ENETUNREACH', 'write', true],
+    ['ENETUNREACH', 'send', true],
+    ['ENOTFOUND', 'getaddrinfo', false],
+  ])('%s on %s: mayHaveApplied %s', async (code, syscall, mayHaveApplied) => {
+    expect(await errorOf(clientOf(script(unreachable(code, syscall))).runs.start(START))).toMatchObject({
+      mayHaveApplied,
+    });
+  });
+});
+
 describe('waitForSlotMs', () => {
   it('is off by default', async () => {
     const api = script(refusal(429, 'run-unit-quota'));

@@ -23,6 +23,20 @@ describe('runs.wait', () => {
     expect(api.sent).toHaveLength(4);
   });
 
+  it.each([
+    ['an error of a custom fetch', Object.assign(new Error('reset'), { name: 'FetchError', code: 'ECONNRESET' })],
+    ['a 200 that is not JSON', new Response('<html>')],
+  ])('goes on over %s', async (_name, step) => {
+    const api = script(json(run('RUNNING')), step, json(run('COMPLETED')));
+    expect((await settle(clientOf(api).runs.wait('run_1'))).status).toBe('COMPLETED');
+  });
+
+  it.each(['0', 'Thu, 01 Jan 2015 00:00:00 GMT'])('does not spin on Retry-After: %s', async (value) => {
+    const api = script(refusal(503, 'obs-unavailable', { 'retry-after': value }));
+    await errorOf(clientOf(api).runs.wait('run_1', { maxWaitMs: 10_000 }));
+    expect(api.sent.length).toBeLessThanOrEqual(6);
+  });
+
   it.each(['FAILED', 'CANCELLED'])('%s is a result', async (status) => {
     expect((await settle(clientOf(script(json(run(status)))).runs.wait('run_1'))).status).toBe(status);
   });

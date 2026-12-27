@@ -4,4 +4,16 @@ All notable changes of `@ignitify/sdk`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-Nothing is released yet.
+The first version. Nothing is released yet.
+
+### Added
+
+- `Ignitify`: one client for the whole tenant API, with `whoami`. Server only, Node.js 22.13 or newer, no run-time dependencies.
+- `runs`: start, start and wait, schedule, list, cancel and delete runs; read or follow their output and timeline; `endCause` tells why a run ended.
+- `task<typeof import(...)>(slug)`: payload and result types from the task's own code.
+- `schedules`, `hooks`, `secrets`, `tasks`, `deployments`, `vms`, `usage`, `notifications`, `users`, `groups` and `keys`.
+- `signWebhook` and `verifyCallback`: sign a webhook call, and check a callback from Ignitify.
+- `@ignitify/sdk/deploy`: `deploy` and `startDeploy` upload a task folder from a CI job, with no CLI.
+- Safe repeats: a request is repeated only when that does no harm, `Retry-After` is obeyed, and one idempotency key starts one run.
+- Error classes with the `reason` of the API, `mayHaveApplied`, and the `id` of the run or deployment that a wait was on. No error holds a key or a payload.
+- `on_finish`, `schedules` and `webhook` of `task.yaml` are in the types and in the deploy errors.

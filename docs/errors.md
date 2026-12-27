@@ -18,12 +18,14 @@ try {
 
 Each class extends `IgnitifyError`.
 
-| Class              | When                                   | Fields                                                                           |
-| :----------------- | :------------------------------------- | :------------------------------------------------------------------------------- |
-| `ApiError`         | The API answered with an error         | `status`, `reason`, `body`, `traceId`, `retryAfterMs`, `mayHaveApplied`          |
-| `ConnectionError`  | No usable answer after the last try    | `mayHaveApplied`                                                                 |
-| `WaitTimeoutError` | A wait or a follow reached `maxWaitMs` | `id`, `lastStatus`. The work goes on                                             |
-| `BuildFailedError` | `deployments.wait`: the build failed   | `id`, `deployment` (see `failure_reason`), `log` (`null` when it cannot be read) |
+| Class              | When                                                                         | Fields                                                                                     |
+| :----------------- | :--------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| `ApiError`         | The API answered with an error                                               | `status`, `reason`, `body`, `traceId`, `retryAfterMs`, `mayHaveApplied`                    |
+| `ConnectionError`  | No usable answer after the last try                                          | `mayHaveApplied`                                                                           |
+| `WaitTimeoutError` | A wait or a follow reached `maxWaitMs`                                       | `id`, `lastStatus`. The work goes on                                                       |
+| `BuildFailedError` | `deployments.wait` or `deploy`: the build failed                             | `id`, `deployment` (see `failure_reason`), `log` (`null` when it cannot be read)           |
+| `SignatureError`   | `verifyCallback`: not a callback of Ignitify, or too old                     | `part`: the check that refused. See [callbacks](webhooks-and-callbacks.md#what-it-refuses) |
+| `SourceError`      | `@ignitify/sdk/deploy`: the task folder cannot be uploaded. Nothing was sent | `problems`: every problem found                                                            |
 
 Two more things can be thrown:
 
@@ -68,6 +70,8 @@ In all other errors `id` is `null`.
 
 ## What an error never holds
 
-Your key, your payload and your secrets are in no error of the SDK. There is also no `cause`: the raw error of a `fetch` can hold the request. You can log an SDK error as it is. `body` is what the API answered.
+Your key, your payload and your secrets are in no error of the SDK. There is also no `cause`: the raw error of a `fetch` can hold the request. `body` is what the API answered.
+
+One exception: a `BuildFailedError` holds the `log` of the build, which can show whatever your build prints, and the `deployment` with its callback address (`notify_url`). Read them before you put them in a shared log. All other SDK errors can be logged as they are.
 
 Give `traceId` to support: it names your request.

@@ -8,6 +8,12 @@ export default tseslint.config(
   {
     // A test hands over a fake `fetch` that is async only to have its type.
     files: ['test/**', 'examples/**'],
-    rules: { '@typescript-eslint/require-await': 'off' },
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', name: 'test', package: 'node:test' }] },
+      ],
+    },
   },
 );

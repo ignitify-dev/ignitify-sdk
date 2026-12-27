@@ -34,14 +34,13 @@ export function pagedList<T, P extends Page<T>>(
 /** The query of a page that starts after a row. */
 export type RowQuery = { readonly limit: string | undefined; readonly after_id: string | undefined };
 
-/** A list whose cursor is the `idKey` of the last row. The API names no next page there; a short page is the last. */
+/** A list whose cursor is the `id` of the last row. The API names no next page there; a short page is the last. */
 export function rowList<T extends object>(
   { limit, cursor: start }: PageParams,
   read: (query: RowQuery) => Promise<readonly T[]>,
-  idKey?: string,
 ): List<T> {
   return pagedList(start, async (cursor) => {
     const items = await read({ limit: limit?.toString(), after_id: cursor });
-    return { items, next_cursor: nextPageCursor(items, effectivePageLimit(limit), idKey) ?? null };
+    return { items, next_cursor: nextPageCursor(items, effectivePageLimit(limit)) ?? null };
   });
 }

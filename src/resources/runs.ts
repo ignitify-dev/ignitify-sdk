@@ -1,6 +1,7 @@
 import {
   decideRunPoll,
   IDEMPOTENT_REPLAYED_HEADER,
+  isRecord,
   STOP_QUERY,
   TENANT_PATHS,
   type CapacityReport,
@@ -18,6 +19,7 @@ import {
   type TimelineEvent,
 } from '../generated/shared.js';
 import {
+  checkedFilters,
   instantText,
   pathPart,
   wholeNumber,
@@ -26,6 +28,7 @@ import {
   type IdempotentOptions,
   type WaitOptions,
 } from '../core/options.js';
+import { sdkErrorOf } from '../core/errors.js';
 import { rowList, type List, type PageParams } from '../core/paging.js';
 import type { ApiCall, Transport } from '../http.js';
 import { createWatch } from '../watch.js';
@@ -39,7 +42,8 @@ export type RunSettings = Pick<RunCreateRequest, 'timeout_sec' | 'deadline_sec' 
   readonly on_busy?: 'queue' | 'reject';
 };
 
-export interface RunStartParams<P = unknown> extends RunSettings {
+/** What `runs.start` and `runs.schedule` share. */
+export interface RunParams<P = unknown> extends RunSettings {
   /** The slug. The newest READY deployment runs, unless `deployment_id` names one. */
   readonly task: string;
   /** Required, `{}` included: the API does not know the `run.payload` of task.yaml. */
@@ -48,7 +52,12 @@ export interface RunStartParams<P = unknown> extends RunSettings {
   readonly deployment_id?: string;
 }
 
-export interface RunScheduleParams<P = unknown> extends RunStartParams<P> {
+export interface RunStartParams<P = unknown> extends RunParams<P> {
+  /** Not here: a start is now. Use `runs.schedule`. */
+  readonly at?: never;
+}
+
+export interface RunScheduleParams<P = unknown> extends RunParams<P> {
   /** A `Date` or an ISO-8601 text with a zone; in the future, at most 90 days ahead. */
   readonly at: Date | string;
 }
@@ -90,13 +99,15 @@ export interface RunListParams extends PageParams {
 export interface Runs {
   start(params: RunStartParams, options?: RunStartOptions): Promise<StartedRun>;
   /**
+   * `timeoutMs` is the limit of one try of the start; the reads of the wait have the limit of the client.
+   *
    * Each SDK error after the start has the run id in `error.id`. An abort throws your own reason, with no id:
    * to stop a wait and keep the run, use `start`, store the id, then `wait`.
    */
   startAndWait(params: RunStartParams, options?: RunStartOptions & WaitOptions<RunWire>): Promise<EndedRun>;
   /** Resolves for FAILED and CANCELLED too: a failed run is a result, not an exception. */
   wait(runId: string, options?: WaitOptions<RunWire>): Promise<EndedRun>;
-  /** One run at a later time. It is a schedule until it fires. */
+  /** One run at a later time. It is a schedule until it fires: cancel it with `schedules.delete`. */
   schedule(params: RunScheduleParams, options?: IdempotentOptions): Promise<RunScheduledResponse>;
   get(runId: string, options?: CallOptions): Promise<RunWire>;
   /** Newest first. */
@@ -137,8 +148,12 @@ export function createRuns(api: Transport): Runs {
   const pathOf = (runId: string): string => TENANT_PATHS.RUN_BY_ID(pathPart('runId', runId));
 
   const start: Runs['start'] = async (params, options = {}) => {
+    if ('at' in params && params.at !== undefined) {
+      throw new TypeError('runs.start starts the run now: use runs.schedule for a run with `at`');
+    }
     const slotWaitMs = wholeNumber('waitForSlotMs', options.waitForSlotMs) ?? 0;
     const { data, headers } = await api.answer<RunSubmittedResponse>({ ...startCall(params), slotWaitMs }, options);
+    checkedId(data, 'resource_id');
     return {
       run_id: data.resource_id,
       status: data.status,
@@ -178,11 +193,15 @@ export function createRuns(api: Transport): Runs {
       wholeNumber('maxWaitMs', options.maxWaitMs);
       return wait((await start(params, options)).run_id, options);
     },
-    schedule: async (params, options) => api.json(startCall(params, instantText('at', params.at)), options),
+    schedule: async (params, options) => {
+      const data = await api.json<RunScheduledResponse>(startCall(params, instantText('at', params.at)), options);
+      checkedId(data, 'schedule_id');
+      return data;
+    },
     get: async (runId, options) => api.json({ method: 'GET', path: pathOf(runId) }, options),
     list: (params = {}, options) => {
       const { status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id } = params;
-      const filter = { status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id };
+      const filter = checkedFilters({ status, deployment_id, task_name, preset, correlation_id, vm_id, schedule_id });
       return rowList(params, async (row) => {
         const call = { method: 'GET', path: TENANT_PATHS.RUNS, query: { ...filter, ...row } } as const;
         return (await api.json<RunListResponse>(call, options)).runs;
@@ -223,7 +242,7 @@ export function createRuns(api: Transport): Runs {
  * `POST /runs`, for now or for a later time. ⛔ The order of the fields is a promise: a caller's idempotency
  * key must also work after an upgrade of the SDK, and the API compares the bytes.
  */
-function startCall(params: RunStartParams, at?: string): ApiCall {
+function startCall(params: RunParams, at?: string): ApiCall {
   if (params.payload === undefined || params.payload === null) {
     throw new TypeError('payload is required; use {} for a task that needs none');
   }
@@ -241,4 +260,11 @@ function startCall(params: RunStartParams, at?: string): ApiCall {
     at,
   } satisfies { readonly [K in keyof RunCreateRequest]?: unknown };
   return { method: 'POST', path: TENANT_PATHS.RUNS, body, keyed: true };
+}
+
+/** A 2xx with no id is not from the API (a proxy): the run may exist, and nobody can name it. */
+function checkedId(data: unknown, name: 'resource_id' | 'schedule_id'): void {
+  if (isRecord(data) && typeof data[name] === 'string' && data[name] !== '') return;
+  const failure = { kind: 'lost', detail: `the answer has no ${name}` } as const;
+  throw sdkErrorOf(failure, { label: `POST ${TENANT_PATHS.RUNS}`, mayHaveApplied: true, id: null });
 }

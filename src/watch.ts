@@ -9,6 +9,7 @@ import {
   isLost,
   isTransientError,
   jitteredBackoffMs,
+  OBS_POLL_FLOOR_MS,
   pollUntil,
   type PollRetry,
   type PollWait,
@@ -74,17 +75,18 @@ export function createWatch({ id, signal, maxWaitMs: given, defaultMaxWaitMs }: 
     if (hasReason(error, API_ERROR.AGENT_OUTDATED_CURSOR)) return { kind: 'give-up' };
     // Only the long poll is refused. The next read comes without it, so this is no failure.
     const counted = !hasReason(error, API_ERROR.WAIT_REFUSED);
-    if (counted && decidePollError(error, failuresInARow, failingForMs, GRACE) === 'give-up')
+    if (counted && decidePollError(pollErrorOf(error), failuresInARow, failingForMs, GRACE) === 'give-up')
       return { kind: 'give-up' };
     const failure = failureOf(error, Date.now());
-    const askedMs = failure.kind === 'answer' ? failure.retryAfterMs : null;
-    return { kind: 'retry', delayMs: Math.min(askedMs ?? RETRY_PAUSE_MS, RETRY_AFTER_MAX_MS), counted };
+    const askedMs = (failure.kind === 'answer' ? failure.retryAfterMs : null) ?? RETRY_PAUSE_MS;
+    // `Retry-After: 0`, or a date in the past, must not make the wait spin.
+    return { kind: 'retry', delayMs: Math.min(Math.max(askedMs, OBS_POLL_FLOOR_MS), RETRY_AFTER_MAX_MS), counted };
   }
 
   /** The error of a wait that gave up. */
   function lastError(error: unknown): Error {
     // Short failures until the end of the wait: the wait ended, and the work goes on.
-    if (leftMs() === 0 && lastStatus !== null && isTransientError(error)) return timeout();
+    if (leftMs() === 0 && lastStatus !== null && isTransientError(pollErrorOf(error))) return timeout();
     return sdkErrorOf(failureOf(error, Date.now()), { label: `reading ${id}`, mayHaveApplied: false, id });
   }
 
@@ -124,5 +126,12 @@ export function createWatch({ id, signal, maxWaitMs: given, defaultMaxWaitMs }: 
     timeout,
   };
 }
+
+/**
+ * A failed read as the shared rule knows it: a read with no usable answer is the `TypeError` of the built-in `fetch`.
+ * A `fetch` of the caller can throw any class, and a proxy can answer a 200 that is not JSON.
+ */
+const pollErrorOf = (error: unknown): unknown =>
+  failureOf(error, Date.now()).kind === 'answer' ? error : new TypeError('no usable answer');
 
 const isPollWait = (action: { readonly kind: string }): action is PollWait => action.kind === 'wait';

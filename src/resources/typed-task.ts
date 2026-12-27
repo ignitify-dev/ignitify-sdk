@@ -6,7 +6,9 @@ import type { EndedRun, Runs, RunScheduleParams, RunStartOptions, RunStartParams
 export interface TaskModule {
   run(payload: never, ctx: never): unknown;
 }
-export type PayloadOf<M extends TaskModule> = Parameters<M['run']>[0];
+type Given<P> = [P] extends [never] ? Record<string, never> : P;
+/** The API always wants a payload: a task whose `run` takes none gets `{}`. */
+export type PayloadOf<M extends TaskModule> = Given<Exclude<Parameters<M['run']>[0], undefined | null | void>>;
 export type ResultOf<M extends TaskModule> = Awaited<ReturnType<M['run']>>;
 
 /** The run calls of one task. The types are a promise of its source, not a check at run time. */

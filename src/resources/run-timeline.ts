@@ -23,6 +23,8 @@ import type { Watch } from '../watch.js';
 /** The last events of a run can land this long after its end. */
 const END_CAUSE_WAIT_MS = 10_000;
 const MS_PER_SECOND = 1_000;
+/** The part of a try that a long poll leaves for the answer itself. */
+const LONG_POLL_MARGIN_MS = 5_000;
 
 const pageCall = (runId: string, cursor: string | null, waitSec = 0): ApiCall => ({
   method: 'GET',
@@ -62,7 +64,10 @@ export async function* readTimeline(
 function readWaiting(api: Transport, runId: string, cursor: string | null, watch: Watch): Promise<RunTimelineResponse> {
   let longPoll = true;
   return watch.read(async (limits) => {
-    const waitSec = longPoll ? Math.min(OBS_LONG_POLL_MAX_SEC, Math.floor(watch.leftMs() / MS_PER_SECOND)) : 0;
+    // A long poll that is longer than its try never gets its answer.
+    const tryMs = Math.min(api.timeoutMs, limits.atMostMs);
+    const holdSec = Math.floor((tryMs - LONG_POLL_MARGIN_MS) / MS_PER_SECOND);
+    const waitSec = longPoll ? Math.min(OBS_LONG_POLL_MAX_SEC, holdSec) : 0;
     try {
       return await api.once<RunTimelineResponse>(pageCall(runId, cursor, waitSec), limits);
     } catch (error) {
@@ -72,26 +77,26 @@ function readWaiting(api: Transport, runId: string, cursor: string | null, watch
   });
 }
 
-/** Why the run ended: the last cause on its timeline, read to the end. `null` when there is none to tell. */
+/** Why the run ended. Only the event of its end has a cause, so the first one is it. `null` when there is none to tell. */
 export async function readEndCause(
   api: Transport,
   runId: string,
   options: CallOptions = {},
 ): Promise<TenantFailure | null> {
   let cursor: string | null = null;
-  let cause: TenantFailure | null = null;
   let endOfPagesAt: number | null = null;
   for (;;) {
     const held: string | null = cursor;
     const page: RunTimelineResponse = await api.json<RunTimelineResponse>(pageCall(runId, held), options);
     const { status } = page.run;
     if (!isTerminalRunStatus(status) || status === RUN_STATUS.COMPLETED) return null;
-    cause = [...page.events, ...page.tail].reduce<TenantFailure | null>((last, event) => causeOf(event) ?? last, cause);
-    if (page.complete) return cause;
+    const cause = [...page.events, ...page.tail].map(causeOf).find((found) => found !== null);
+    if (cause) return cause;
+    if (page.complete) return null;
     cursor = nextCursor(held, page);
     if (cursor !== held) continue;
     endOfPagesAt ??= Date.now();
-    if (Date.now() - endOfPagesAt >= END_CAUSE_WAIT_MS) return cause;
+    if (Date.now() - endOfPagesAt >= END_CAUSE_WAIT_MS) return null;
     await sleep(OBS_POLL_FLOOR_MS, options.signal);
   }
 }

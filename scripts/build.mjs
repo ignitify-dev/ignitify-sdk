@@ -3,7 +3,7 @@
 // The entries come from `exports` in package.json: `./dist/<name>.js` is built from `./src/<name>.ts`.
 // So a new entry is one new line there. Code that two entries use goes into one shared file, so an
 // error class exists once, and `instanceof` works for both.
-import { rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { build } from 'esbuild';
 import { generateDtsBundle } from 'dts-bundle-generator';
@@ -40,3 +40,6 @@ entries.forEach(({ types }, i) => {
   mkdirSync(dirname(types), { recursive: true });
   writeFileSync(types, declarations[i]);
 });
+
+// The code of other projects is inside the bundle, so their licences go with it.
+copyFileSync('src/generated/THIRD-PARTY-NOTICES.txt', 'dist/THIRD-PARTY-NOTICES.txt');

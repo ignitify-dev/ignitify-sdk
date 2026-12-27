@@ -31,16 +31,16 @@ After the first try, the SDK makes up to `maxRetries` more: 2 by default, `0` tu
 
 | What happened                                                                                                    | Repeated                               |
 | :--------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
-| No answer, or a server error with no `reason`                                                                    | Yes, except for a cancel and a delete  |
+| No usable answer, 408, and every server error (500, 502, …) except a 503 with a `reason`                         | Yes, except for a cancel and a delete  |
 | `admission-busy`, `deploy-busy`, `config-drift`, `obs-unavailable`, `idempotency-in-progress`, `deployment-race` | Yes, for every call                    |
 | `rate-limited`, `run-rate-quota`, `deployment-rate-quota`                                                        | Yes, when the server names a time      |
 | `concurrent-run-quota`, `run-unit-quota`                                                                         | Only `runs.start` with `waitForSlotMs` |
-| Every other refusal                                                                                              | No                                     |
+| Every other refusal, also a 503 with another `reason`                                                            | No                                     |
 
 - The pause is the `Retry-After` of the server, or else a random time that grows from about half a second.
 - When the server asks for more than 30 seconds, the SDK does not wait. You get the error, with the full time in `retryAfterMs`.
 - A cancel or a delete with no answer is not repeated: the second answer ("not found") would hide that the first try worked. Read the state, then decide.
-- `timeoutMs` is the limit of one try, 120 seconds by default. A whole call can take longer. Use `signal` for a limit on the call.
+- `timeoutMs` is the limit of one try, 120 seconds by default. A whole call can take longer. Use `signal` for a limit on the call. After an abort of a start the run may exist, so start it again only with the same `idempotencyKey`.
 
 ## Was the work done?
 

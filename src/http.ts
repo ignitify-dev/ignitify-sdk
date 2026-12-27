@@ -44,6 +44,8 @@ export interface TryOptions {
 export interface Transport {
   /** The address of the API, with no slash at the end. */
   readonly baseUrl: string;
+  /** The limit of one try, when the call has none of its own. */
+  readonly timeoutMs: number;
   /** Send a call, repeat it when that is safe, and give the body. A failure is an `IgnitifyError`. */
   json<T>(call: ApiCall, options?: IdempotentOptions): Promise<T>;
   /** The same, with the headers of the answer. */
@@ -132,6 +134,7 @@ export function createTransport(settings: ClientSettings): Transport {
 
   return {
     baseUrl,
+    timeoutMs: settings.timeoutMs,
     answer,
     json: async <T>(call: ApiCall, options?: IdempotentOptions) => (await answer<T>(call, options)).data,
     once: async <T>(call: ApiCall, { signal, atMostMs }: TryOptions) => {

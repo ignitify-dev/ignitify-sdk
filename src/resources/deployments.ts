@@ -12,7 +12,7 @@ import {
   type PackageAdviceResponse,
 } from '../generated/shared.js';
 import { BuildFailedError } from '../core/errors.js';
-import { pathPart, type CallOptions, type WaitOptions } from '../core/options.js';
+import { checkedFilters, pathPart, type CallOptions, type WaitOptions } from '../core/options.js';
 import { rowList, type List, type PageParams } from '../core/paging.js';
 import type { Transport } from '../http.js';
 import { createWatch } from '../watch.js';
@@ -54,12 +54,14 @@ export function createDeployments(api: Transport): Deployments {
     get: async (deploymentId, options) => api.json({ method: 'GET', path: pathOf(deploymentId) }, options),
     current: async (task, options) =>
       api.json({ method: 'GET', path: TENANT_PATHS.TASK_CURRENT_DEPLOYMENT(pathPart('task', task)) }, options),
-    list: ({ task_id, ...page } = {}, options) =>
-      rowList(page, async (row) => {
-        const query = { task_id, ...row };
+    list: ({ task_id, ...page } = {}, options) => {
+      const filter = checkedFilters({ task_id });
+      return rowList(page, async (row) => {
+        const query = { ...filter, ...row };
         const call = { method: 'GET', path: TENANT_PATHS.DEPLOYMENTS, query } as const;
         return (await api.json<DeploymentListResponse>(call, options)).deployments;
-      }),
+      });
+    },
 
     wait: async (deploymentId, { signal, maxWaitMs, onUpdate } = {}) => {
       const path = pathOf(deploymentId);

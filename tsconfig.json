@@ -5,7 +5,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
-    "paths": { "@ignitify/sdk": ["./src/index.ts"] },
+    "paths": { "@ignitify/sdk": ["./src/index.ts"], "@ignitify/sdk/deploy": ["./src/deploy/index.ts"] },
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,

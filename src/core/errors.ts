@@ -62,7 +62,10 @@ export class WaitTimeoutError extends IgnitifyError {
   declare readonly id: string;
   readonly lastStatus: string;
   constructor(id: string, lastStatus: string, maxWaitMs: number) {
-    super(`${id} is still ${lastStatus} after a wait of ${maxWaitMs} ms. The work goes on.`, id);
+    super(
+      `the wait on ${id} ended after ${maxWaitMs} ms. Its last status is ${lastStatus}; the wait stops no work`,
+      id,
+    );
     this.lastStatus = lastStatus;
   }
 }
@@ -78,6 +81,17 @@ export class BuildFailedError extends IgnitifyError {
     super(`the build of ${id} failed: ${why}`, id);
     this.deployment = deployment;
     this.log = log;
+  }
+}
+
+/** The request is not a callback of Ignitify, or it is too old. Answer 401. The message holds no value of the request. */
+export class SignatureError extends IgnitifyError {
+  override readonly name = 'SignatureError';
+  /** The check that refused. `body`: the signature is good, and the body is not a callback. */
+  readonly part: 'delivery-id' | 'timestamp' | 'hmac' | 'body';
+  constructor(part: SignatureError['part'], message: string) {
+    super(message);
+    this.part = part;
   }
 }
 

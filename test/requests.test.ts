@@ -42,7 +42,7 @@ describe('the bytes of a call that takes the key of the caller', () => {
       '{"task":"t","payload":1,"at":"2027-01-31T10:00:00+01:00"}',
     ],
   ])('%s', async (_name, call, bytes) => {
-    const api = script(started());
+    const api = script(json({ resource_id: 'run_1', schedule_id: 'sched_1' }, 201));
     await call(clientOf(api));
     expect(api.sent[0]).toMatchObject({ method: 'POST', path: '/runs', body: bytes });
     expect(api.sent[0]?.headers.get('idempotency-key')).toBe(KEY);
@@ -104,10 +104,28 @@ describe('the other calls', () => {
 
   it('a typed task is the same call with its slug', async () => {
     const api = script(started());
-    await clientOf(api)
-      .task('nightly-aggregate')
-      .start({ payload: {} as never });
+    await clientOf(api).task('nightly-aggregate').start({ payload: {} });
     expect(api.sent[0]?.body).toBe('{"task":"nightly-aggregate","payload":{}}');
+  });
+});
+
+describe('a typed task whose code takes no payload', () => {
+  interface NoPayload {
+    run(): number;
+  }
+  interface MaybePayload {
+    run(payload?: { readonly a: number }): number;
+  }
+  it('starts with {}', async () => {
+    const api = script(started());
+    const ignitify = clientOf(api);
+    await ignitify.task<NoPayload>('t').start({ payload: {} });
+    // @ts-expect-error the task takes no payload
+    await ignitify.task<NoPayload>('t').start({ payload: { a: 1 } });
+    await ignitify.task<MaybePayload>('t').start({ payload: { a: 1 } });
+    // @ts-expect-error the API refuses a start with no payload
+    void (() => ignitify.task<MaybePayload>('t').start({ payload: undefined }));
+    expect(api.sent[0]?.body).toBe('{"task":"t","payload":{}}');
   });
 });
 
@@ -125,6 +143,12 @@ describe('a wrong value is a TypeError before anything is sent', () => {
     ['at, no zone', (i) => i.runs.schedule({ ...start, at: '2027-01-31T09:00:00' })],
     ['an empty run id: the path would be the list', (i) => i.runs.delete('')],
     ['a dot as an id', (i) => i.tasks.delete('..')],
+    // @ts-expect-error a start has no `at`
+    ['at on a start: it would run now', (i) => i.runs.start({ ...start, at: new Date() })],
+    // @ts-expect-error a start has no `at`
+    ['at on startAndWait', (i) => i.runs.startAndWait({ ...start, at: '2027-01-31T09:00:00Z' })],
+    ['an empty filter of runs: the list would be all rows', (i) => i.runs.list({ deployment_id: '' }).page()],
+    ['an empty filter of deployments', (i) => i.deployments.list({ task_id: '' }).page()],
     ['fromOffset', (i) => collect(i.runs.logs('run_1', { fromOffset: -1 }))],
     ['days', (i) => i.runs.failures({ days: 0 })],
   ])('%s', async (_name, call) => {

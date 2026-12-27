@@ -209,6 +209,21 @@ describe('runs.timeline', () => {
     expect((api.sent.at(-1)?.at ?? 0) - (api.sent[0]?.at ?? 0)).toBeGreaterThan(90_000);
   });
 
+  it.each([
+    [10_000, '5'],
+    [4_000, null],
+  ])('with a try of %i ms the long poll is %s s: its answer must fit into the try', async (timeoutMs, waitSec) => {
+    const api = script(page('COMPLETED', { complete: true }));
+    await settle(collect(clientOf(api, { timeoutMs }).runs.timeline('run_1', { follow: true })));
+    expect(new URL(api.sent[0]?.url ?? '').searchParams.get('wait_sec')).toBe(waitSec);
+  });
+
+  it('the long poll also fits into the end of the follow', async () => {
+    const api = script(page('RUNNING', {}));
+    await errorOf(collect(clientOf(api).runs.timeline('run_1', { follow: true, maxWaitMs: 12_000 })));
+    expect(new URL(api.sent[0]?.url ?? '').searchParams.get('wait_sec')).toBe('7');
+  });
+
   it('ends at maxWaitMs', async () => {
     const api = script(page('RUNNING', {}));
     const error = await errorOf(collect(clientOf(api).runs.timeline('run_1', { follow: true, maxWaitMs: 60_000 })));
@@ -219,12 +234,13 @@ describe('runs.timeline', () => {
 describe('runs.endCause', () => {
   const task = { class: 'task', text: 'Your code threw an error' };
 
-  it('is the last cause, over all pages', async () => {
+  it('is the cause on the event of the end, with no read after it', async () => {
     const api = script(
-      page('FAILED', { events: [event('a', { cause: { class: 'platform', text: 'x' } })], cursor: 'c1' }),
-      page('FAILED', { events: [event('b', { cause: task })], cursor: 'c2', complete: true }),
+      page('FAILED', { events: [event('a')], cursor: 'c1' }),
+      page('FAILED', { events: [event('b', { cause: task })], cursor: 'c2' }),
     );
     expect(await settle(clientOf(api).runs.endCause('run_1'))).toEqual(task);
+    expect(api.sent).toHaveLength(2);
   });
 
   it('waits for the last events, for at most 10 s', async () => {

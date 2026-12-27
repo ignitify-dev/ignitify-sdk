@@ -3,7 +3,7 @@
 Start, schedule, watch and deploy [Ignitify](https://ignitify.dev) tasks from your own code. Ignitify builds your code and runs it in isolated MicroVMs; this SDK is the way to use it from an application or a CI job. The Ignitify CLI is not needed.
 
 > [!IMPORTANT]
-> **In development.** The package is not on npm yet. This page describes the planned first version, `0.1.0`. The client, `runs`, `tasks` and `deployments` are built; schedules, callbacks, the deploy from CI and all other parts are not. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
+> **In development.** The package is not on npm yet. This page describes the planned first version, `0.1.0`. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
 
 ```ts
 import { Ignitify } from '@ignitify/sdk';
@@ -94,7 +94,7 @@ const aggregate = ignitify.task<typeof aggregateTask>('nightly-aggregate');
 const run = await aggregate.startAndWait({ payload: { scope: 'recent' } }); // payload and result are typed
 ```
 
-More: [Runs and waiting](docs/runs-and-waiting.md) (time-outs, output, cancel, lists) · [Idempotency and retries](docs/idempotency-and-retries.md) · [all examples](examples/README.md)
+More: [Runs and waiting](docs/runs-and-waiting.md) (time-outs, output, cancel, lists) · [Flow control](docs/flow-control.md) · [Idempotency and retries](docs/idempotency-and-retries.md) · [all examples](examples/README.md)
 
 ## Schedules
 
@@ -122,6 +122,8 @@ await saveScheduleId(customer.id, schedule.schedule_id);
 
 Do not create a schedule each time your application starts: each call makes a new one. The key needs `schedules.write`.
 
+More: [Schedules](docs/schedules.md)
+
 ## Know when a run ends
 
 Ignitify can call your server at the end of each run. Verify the **raw** body before you trust it:
@@ -140,6 +142,8 @@ try {
 
 A callback can arrive twice, or be lost when your server is down for long. Remember `event.delivery_id`, and check old unfinished runs with `runs.get`.
 
+The address and the secret come from `on_finish` in `task.yaml`. More: [Webhooks and callbacks](docs/webhooks-and-callbacks.md)
+
 ## Deploy from CI
 
 `@ignitify/sdk/deploy` uploads a task folder and waits for the build:
@@ -148,11 +152,17 @@ A callback can arrive twice, or be lost when your server is down for long. Remem
 import { Ignitify } from '@ignitify/sdk';
 import { deploy } from '@ignitify/sdk/deploy';
 
-const { deployment, serving } = await deploy(new Ignitify(), { dir: 'tasks/resize-image' });
+const { accepted, deployment, serving } = await deploy(new Ignitify(), { dir: 'tasks/resize-image' });
+for (const warning of accepted.warnings) console.warn(warning); // for example an excluded .env
 if (!serving) throw new Error(`${deployment.resource_id} is built, but another deployment is live`);
 ```
 
-The folder and its `task.yaml` stay the only definition of a task. The key needs `tasks.read`, `deployments.read` and `deployments.write`.
+- The folder and its `task.yaml` stay the only definition of a task: also of its schedules, its callback and its webhook.
+- Ignitify builds the code. The CI job needs no build tools and no Docker.
+- It is safe to run again: equal content is not built twice.
+- The key needs `tasks.read`, `deployments.read` and `deployments.write`; `schedules.write` and `hooks.write` when `task.yaml` declares them.
+
+More: [Deploy from CI](docs/deploying-from-ci.md) (a CI job, the key, what each error means)
 
 ## Errors
 
@@ -190,6 +200,8 @@ Give the client your own `fetch`. No network is used:
 ```ts
 const ignitify = new Ignitify({ apiKey: 'test-key', fetch: fakeFetch, maxRetries: 0 });
 ```
+
+More: [Test your code](docs/testing.md)
 
 ## Versions
 
