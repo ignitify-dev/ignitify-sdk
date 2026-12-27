@@ -1,0 +1,21 @@
+schema_version: 1
+slug: nightly-aggregate
+runtime: node
+
+run:
+  payload: { scope: recent }
+  timeout_sec: 300
+  deadline_sec: 1800 # from 1x to 10x timeout_sec
+
+schedules:
+  - name: nightly
+    cron: '0 3 * * *'
+    timezone: Europe/Stockholm
+    payload: { scope: all }
+
+on_finish:
+  url: https://app.example.com/ignitify
+  secret: CALLBACK_SECRET # a name; the value is a secret of the workspace
+
+webhook:
+  secret: WEBHOOK_SECRET # a name too; the sender signs with the value

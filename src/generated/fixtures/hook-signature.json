@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "contract": "contracts/hook-signature/1",
+  "scope": "the signature of a webhook trigger and of an end-of-run callback. The secrets here are examples, used nowhere.",
+  "sign": [
+    {
+      "name": "a JSON body with a delivery id",
+      "secret": "example-signing-secret-of-40-characters!",
+      "timestamp": "1800000000",
+      "delivery_id": "order-1001",
+      "body": "{\"order_id\":1001}",
+      "signed_string": "1800000000.order-1001.{\"order_id\":1001}",
+      "signature": "sha256=5af741da0f4c0457496024b187e429c0a024f95911825997f6bd5da592b320ef"
+    },
+    {
+      "name": "no delivery id: the middle part is empty",
+      "secret": "example-signing-secret-of-40-characters!",
+      "timestamp": "1800000000",
+      "delivery_id": "",
+      "body": "{\"order_id\":1001}",
+      "signed_string": "1800000000..{\"order_id\":1001}",
+      "signature": "sha256=ca454857d9b7ffd545f51c5300f4facbe0f5a79f92fab6276367ffa8a7d95fc7"
+    },
+    {
+      "name": "an empty body",
+      "secret": "example-signing-secret-of-40-characters!",
+      "timestamp": "1800000000",
+      "delivery_id": "order-1002",
+      "body": "",
+      "signed_string": "1800000000.order-1002.",
+      "signature": "sha256=dc9352abbbbc33d9e286321dcec61909fb282009c890f5ec6364925d93dad8c8"
+    },
+    {
+      "name": "a body that is not ASCII, signed as UTF-8",
+      "secret": "example-signing-secret-of-40-characters!",
+      "timestamp": "1800000000",
+      "delivery_id": "order-1003",
+      "body": "{\"name\":\"Åsa\",\"note\":\"naïve 日本語 ✓\"}",
+      "signed_string": "1800000000.order-1003.{\"name\":\"Åsa\",\"note\":\"naïve 日本語 ✓\"}",
+      "signature": "sha256=3f5c7f6a1f89a9c7b467d967b7725572a1f34c3e9e47813093395112d69d8474"
+    },
+    {
+      "name": "a body that holds dots and a line break",
+      "secret": "example-signing-secret-of-40-characters!",
+      "timestamp": "1800000000",
+      "delivery_id": "order-1004",
+      "body": "{\"v\":\"1.2.3\"}\n",
+      "signed_string": "1800000000.order-1004.{\"v\":\"1.2.3\"}\n",
+      "signature": "sha256=8ba166e80fae2de097ef06e2799bda1913cfcfd2980a32fc7884e2a56846a39a"
+    }
+  ],
+  "verify": [
+    {
+      "name": "a correct request",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": null
+    },
+    {
+      "name": "the hex digits in upper case",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=D7ECE2FDFD7A9317DB40B6219C09B5A7C9FDAC33EFF990DFBD114DB53051B7EC",
+      "refused": null
+    },
+    {
+      "name": "300 seconds old: the last second of the window",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000300000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": null
+    },
+    {
+      "name": "300 seconds ahead: the last second of the window",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1799999700000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": null
+    },
+    {
+      "name": "the longest delivery id",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=df7b6bd884acd6f34864bbbfa41e055e11f8d09acf98583d50de76344ba6e372",
+      "refused": null
+    },
+    {
+      "name": "301 seconds old",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000301000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "timestamp"
+    },
+    {
+      "name": "301 seconds ahead",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1799999699000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "timestamp"
+    },
+    {
+      "name": "no signed time",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "timestamp"
+    },
+    {
+      "name": "a time in milliseconds",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "timestamp"
+    },
+    {
+      "name": "a delivery id with a dot",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "a.b",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=755e400f1ab0f4c5316a8fdb4adef5cee4c7be3caa405aaeaa7aa99cc1569a39",
+      "refused": "delivery-id"
+    },
+    {
+      "name": "a delivery id that is too long",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=ca397d69299f5ba42e82337cf95b52c30ddf6bad30d4c6f8d2dbfa85ca858d13",
+      "refused": "delivery-id"
+    },
+    {
+      "name": "another delivery id with the old signature",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:FAILED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "hmac"
+    },
+    {
+      "name": "another time with the old signature",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000001",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "hmac"
+    },
+    {
+      "name": "a changed body",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"FAILED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7ec",
+      "refused": "hmac"
+    },
+    {
+      "name": "a signature made with another secret",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=fb95748d2129339a03f69d613d6b70d058f45812bce7a13d9caaffedf44d38fd",
+      "refused": "hmac"
+    },
+    {
+      "name": "no signature",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "",
+      "refused": "hmac"
+    },
+    {
+      "name": "a signature that is not hex",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+      "refused": "hmac"
+    },
+    {
+      "name": "a cut signature",
+      "secret": "example-signing-secret-of-40-characters!",
+      "now_ms": 1800000000000,
+      "timestamp": "1800000000",
+      "delivery_id": "run_1:COMPLETED",
+      "body": "{\"run_id\":\"run_1\",\"status\":\"COMPLETED\"}",
+      "signature": "sha256=d7ece2fdfd7a9317db40b6219c09b5a7c9fdac33eff990dfbd114db53051b7",
+      "refused": "hmac"
+    }
+  ]
+}

@@ -10,6 +10,17 @@ Sign off every commit. This states that you wrote the change or have the right t
 git commit -s -m "fix(runs): ..."
 ```
 
+## Set up and check
+
+You need Node.js 22.13 or newer.
+
+```sh
+npm ci
+npm run check
+```
+
+`check` runs the types, the linter, the tests and the build. The tests use no network and no key.
+
 ## Pull requests
 
 1. Keep one topic in one pull request.

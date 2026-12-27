@@ -3,7 +3,7 @@
 Start, schedule, watch and deploy [Ignitify](https://ignitify.dev) tasks from your own code. Ignitify builds your code and runs it in isolated MicroVMs; this SDK is the way to use it from an application or a CI job. The Ignitify CLI is not needed.
 
 > [!IMPORTANT]
-> **In development.** The package is not on npm yet, and this repository has no code yet. This page describes the planned first version, `0.1.0`. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
+> **In development.** The package is not on npm yet. This page describes the planned first version, `0.1.0`. The client, `runs`, `tasks` and `deployments` are built; schedules, callbacks, the deploy from CI and all other parts are not. Names can still change. Until then, use the [Ignitify CLI](https://ignitify.dev/docs).
 
 ```ts
 import { Ignitify } from '@ignitify/sdk';
@@ -94,6 +94,8 @@ const aggregate = ignitify.task<typeof aggregateTask>('nightly-aggregate');
 const run = await aggregate.startAndWait({ payload: { scope: 'recent' } }); // payload and result are typed
 ```
 
+More: [Runs and waiting](docs/runs-and-waiting.md) (time-outs, output, cancel, lists) · [Idempotency and retries](docs/idempotency-and-retries.md) · [all examples](examples/README.md)
+
 ## Schedules
 
 A run at a later time:
@@ -178,6 +180,8 @@ try {
 ```
 
 The SDK repeats short failures by itself (`maxRetries`, 2 by default) and obeys `Retry-After`. Errors never contain your key or your payload.
+
+More: [Errors](docs/errors.md) · [Idempotency and retries](docs/idempotency-and-retries.md)
 
 ## Test your code
 
