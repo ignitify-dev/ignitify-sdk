@@ -22,8 +22,8 @@ const API_URL = 'https://api.ignitify.dev';
 const API_TIMEOUT_MS = 10_000;
 /** A pre-release would move the `latest` tag of npm. */
 const VERSION = /^\d+\.\d+\.\d+$/;
-/** npm can answer with old data for some time after a publish. */
-const REGISTRY_TRIES = 12;
+/** npm shows a new version some minutes after the publish. */
+const REGISTRY_TRIES = 40;
 const REGISTRY_WAIT_MS = 10_000;
 
 const args = process.argv.slice(2);
