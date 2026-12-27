@@ -35,3 +35,14 @@ Each file shows one feature. They are type-checked against the source, and the t
 | [29-same-question-once.ts](29-same-question-once.ts)       | One run and one answer for many callers                                                                    |
 | [30-when-there-is-room.ts](30-when-there-is-room.ts)       | Start when a slot is free                                                                                  |
 | [31-fallback.ts](31-fallback.ts)                           | The last good result, and a stop for a schedule that fails                                                 |
+
+## Two complete programs
+
+Each folder has a task, the script that deploys it, and the application that uses it. The tests run them with no network.
+
+| Folder                                                              | Shows                                                                                              |
+| :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------- |
+| [tutorials/background-job](tutorials/background-job/app.ts)         | A web application: one run for one import, a verified callback, and a page that shows the result   |
+| [tutorials/customer-reports](tutorials/customer-reports/reports.ts) | A weekly schedule for each customer, and a [deploy from CI](tutorials/customer-reports/deploy.yml) |
+
+To try one, copy its folder into a project with `npm install @ignitify/sdk` (not on npm yet), set `IGNITIFY_API_KEY`, and run `node deploy.ts`. Running a `.ts` file as it is needs Node.js 22.18 or newer.

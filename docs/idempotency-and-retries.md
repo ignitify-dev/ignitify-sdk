@@ -12,7 +12,15 @@ const run = await ignitify.runs.start(
 console.log(run.run_id, run.replayed ? 'was started before' : 'is new');
 ```
 
-Run this twice: the second call gives the first run again and starts nothing. Only `start` tells you this, with `replayed`. The `status` is then the one of the first answer: `runs.get` gives the current one.
+Run this twice: the second call gives the first run again and starts nothing. Only `start` tells you this, with `replayed`.
+
+**A repeat gives the first answer, not the state of now.** `status` can say `PENDING` for a run that ended long ago, and the numbers in `capacity` are from that time. Read the run:
+
+```ts
+const { status, result } = await ignitify.runs.get(run.run_id);
+```
+
+`startAndWait` does this by itself.
 
 ## Choose the key
 

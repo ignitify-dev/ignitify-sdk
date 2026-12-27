@@ -36,6 +36,13 @@ Files such as `.env` and `node_modules` are never uploaded. To leave out more, a
 
 When the folder cannot be uploaded, you get a `SourceError` with every problem in `problems`, and nothing was sent. The SDK checks only what it must: the server checks `task.yaml`.
 
+### Schedules, callback and webhook
+
+`task.yaml` can also declare when the task runs (`schedules`), who is told when a run ends (`on_finish`), and an address that starts it (`webhook`). One deploy then sets all of them: see [the file](../examples/tasks/nightly-aggregate/task.yaml) and [the script](../examples/18-deploy-task-yaml-keys.ts).
+
+> [!NOTE]
+> These three keys, and `run.deadline_sec`, are **not released yet**. Until then a deploy that has them is refused with a 400.
+
 ## The key
 
 Give CI its own key. The workspace owner makes it with the CLI:

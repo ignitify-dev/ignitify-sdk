@@ -30,6 +30,18 @@ export async function onRunEnded(event: CallbackEvent): Promise<void> {
 | An older result when a task fails               | `runs.list` with `status: 'COMPLETED'`                | [fallback](../examples/31-fallback.ts)                     |
 | No more runs of a schedule that always fails    | `schedules.pause` after some failures                 | [fallback](../examples/31-fallback.ts)                     |
 
+## How many at once?
+
+Ask, and do not write the numbers of a plan into your code. `null` is "no limit":
+
+```ts
+const { limits, usage } = await ignitify.whoami();
+const free = limits.max_running_vms === null ? 10 : limits.max_running_vms - usage.active_runs;
+const atOnce = Math.max(1, Math.min(10, free - 1)); // leave one for the rest of the workspace
+```
+
+The answer is true for this moment only: another part of your workspace can take the slot. So keep `waitForSlotMs` too. A plan can also limit the total size of the active runs (`limits.max_units`); then a large `preset` takes more of it.
+
 ## Limits to know
 
 - **A plan limits how many runs go on at the same time, and the limit refuses.** It is not a queue. `waitForSlotMs` waits for seconds in your process. `runs.schedule` with a time some seconds ahead gives the wait to the platform: it tries for up to one hour.

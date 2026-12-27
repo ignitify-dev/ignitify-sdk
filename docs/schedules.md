@@ -51,6 +51,32 @@ A schedule from `task.yaml` is changed in the file: `update` gives an `ApiError`
 
 The platform can pause a schedule too, for example after many missed times. Then `status` is `auto_paused`, and `state_text` says why.
 
+### The time a run is for
+
+A run can start a little late. The task reads the time of the schedule from `ctx.run.scheduled_for`, and not from the clock:
+
+```ts
+export async function run(payload: { customer_id: string }, ctx: { run: { scheduled_for: string | null } }) {
+  const until = ctx.run.scheduled_for ?? new Date().toISOString(); // null: started by hand
+  return { customer_id: payload.customer_id, until };
+}
+```
+
+Your application sees the same value in `run.scheduled_for`.
+
+### When a report does not come
+
+| Look at                                           | It tells you                                |
+| :------------------------------------------------ | :------------------------------------------ |
+| `schedule.status` and `state_text`                | Is it paused, by whom and why               |
+| `schedule.last_outcome_text`                      | What happened at the last time              |
+| `runs.list({ schedule_id })`                      | The runs that did start, and how they ended |
+| `notifications.list({ kind: 'schedule.missed' })` | The times that started no run               |
+
+A run that starts and fails does not stop the schedule. To stop one that always fails, see [31-fallback.ts](../examples/31-fallback.ts).
+
+A `capability-denied` or `schedule-quota` at `create` is your plan: it has no recurring schedules, or no more of them. A paused schedule counts too.
+
 ## One time
 
 ```ts
@@ -81,4 +107,4 @@ The runs that a recurring schedule started: `runs.list({ schedule_id })`.
 
 ## More
 
-Examples: [one-time](../examples/11-one-time-schedule.ts) · [recurring](../examples/12-recurring-schedules.ts) · [debounce](../examples/28-debounce-and-throttle.ts) · [stop a schedule that fails](../examples/31-fallback.ts)
+Examples: [a weekly report for each customer](../examples/tutorials/customer-reports/reports.ts) · [one-time](../examples/11-one-time-schedule.ts) · [recurring](../examples/12-recurring-schedules.ts) · [debounce](../examples/28-debounce-and-throttle.ts) · [stop a schedule that fails](../examples/31-fallback.ts)
