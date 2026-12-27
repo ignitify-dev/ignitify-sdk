@@ -1,0 +1,11 @@
+schema_version: 1
+slug: check-import
+runtime: node
+
+run:
+  timeout_sec: 60
+
+# Step 6 of the tutorial. Put the public address of your application here, remove each `#`, and deploy again.
+# on_finish:
+#   url: https://your-app.example/ignitify
+#   secret: CALLBACK_SECRET # a name; the value is a secret of the workspace

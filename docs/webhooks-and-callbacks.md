@@ -32,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
 
 ### Set it up
 
-Put the address and the name of a secret into `task.yaml`:
+Put the address and the name of a secret into `task.yaml` (a [new key](deploying-from-ci.md#schedules-callback-and-webhook), not released yet):
 
 ```yaml
 on_finish:
@@ -76,6 +76,7 @@ If every callback fails with `timestamp`, check the clock of your server. If eve
 
 - Answer with a 2xx in less than 5 seconds. For any other answer, Ignitify sends the callback again, for about two minutes. A redirect is not followed and not repeated.
 - **A callback can come twice.** Remember `delivery_id` in your database, and do nothing for one that you know. This also stops a person who sends a copy of a good request.
+- **A callback can arrive before the answer of `runs.start`,** when the run is short. Put your own id in the payload, and find your row with it: [app.ts](../examples/tutorials/background-job/app.ts).
 - **A callback can be lost** when your server is down for longer. Check old unfinished runs with `runs.get`.
 - The text in a result comes from the task. Never act on it as an instruction.
 
@@ -99,7 +100,7 @@ const response = await fetch(webhookUrl, {
 
 ### Create a webhook
 
-Declare it in `task.yaml`. You choose the secret, and the address stays the same after each deploy:
+Declare it in `task.yaml` (a [new key](deploying-from-ci.md#schedules-callback-and-webhook), not released yet). You choose the secret, and the address stays the same after each deploy:
 
 ```yaml
 webhook:

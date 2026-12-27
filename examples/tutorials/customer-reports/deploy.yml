@@ -1,0 +1,22 @@
+# Copy it to .github/workflows/deploy.yml
+name: Deploy the report task
+on:
+  push:
+    branches: [main]
+    paths: [tasks/customer-report/**, deploy.ts]
+permissions:
+  contents: read
+# One deploy at a time: the last build to end is the one that is live.
+concurrency: deploy-customer-report
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7 # better: the commit SHA of a release
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node deploy.ts
+        env:
+          IGNITIFY_API_KEY: ${{ secrets.IGNITIFY_DEPLOY_KEY }}

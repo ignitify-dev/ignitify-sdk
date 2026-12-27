@@ -2,6 +2,9 @@ schema_version: 1
 slug: nightly-aggregate
 runtime: node
 
+execution:
+  interaction: continuous # else `ctx.chunk` sends no progress
+
 run:
   payload: { scope: recent }
   timeout_sec: 300

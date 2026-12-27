@@ -27,6 +27,26 @@ test('a sign-up starts one run', async () => {
 - Your fake gets every request, the reads of a wait too. Answer `GET /runs/…` with `{ "resource_id": "run_test1", "status": "COMPLETED", "result": … }` to end a wait at once. An answer with no `resource_id` is not a run: a wait tries again.
 - Give each answer the ids and the lists of the real one. A 2xx answer without them counts as not from the API: you get a `ConnectionError` that names the field.
 
+## A run that goes on, then ends
+
+A fake that looks at the request can play a whole run. The first read says `RUNNING`, the next one `FAILED`:
+
+```ts
+import { Ignitify } from '@ignitify/sdk';
+
+const reads = ['RUNNING', 'FAILED'];
+const fakeFetch: typeof fetch = async (_input, init) => {
+  if (init?.method === 'POST') return Response.json({ resource_id: 'run_test1', status: 'PENDING' }, { status: 201 });
+  return Response.json({ resource_id: 'run_test1', status: reads.shift() ?? 'FAILED', result: { error: 'no input' } });
+};
+const ignitify = new Ignitify({ apiKey: 'test-key', fetch: fakeFetch, maxRetries: 0 });
+
+const run = await ignitify.runs.startAndWait({ task: 'resize-image', payload: {} });
+console.log(run.status); // FAILED: test this branch of your code too
+```
+
+A wait pauses between two reads, for about half a second at first. End the run at the first read, or use a fake clock, to keep the test fast.
+
 ## An error of the API
 
 ```ts
@@ -50,6 +70,21 @@ await yourHandler(new Request('https://app.example.com/ignitify', { method: 'POS
 
 The time in the signature is the time now. With a fake clock, set it before you sign.
 
+## Test the task itself
+
+The code of a task is a normal function. Call it, with a small `ctx` of your own:
+
+```ts
+import * as task from './tasks/hello/index.js';
+
+const result = await task.run({ name: 'Ada' });
+console.log(result.greeting);
+```
+
+## Try it for real
+
+A test with a fake does not see a missing permission, a missing secret or a wrong `task.yaml`. Before a release, start one run of a test task with a key of its own, and check its status.
+
 ## More
 
-Example: [25-testing.ts](../examples/25-testing.ts)
+Examples: [25-testing.ts](../examples/25-testing.ts) · [the tests of all examples](../test/examples.test.ts)

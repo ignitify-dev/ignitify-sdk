@@ -52,6 +52,21 @@ A run that failed is not an error: see [Runs and waiting](runs-and-waiting.md#wa
 | `idempotency-in-progress`                | The first request with this key is not finished: try again with the same key. If it stays, [look for the run first](idempotency-and-retries.md#when-the-key-stays-in-progress) |
 | `idempotency-key-reused`                 | The parameters changed: this is another event, so use its own key                                                                                                              |
 
+## Try again, or stop?
+
+The SDK already made its [safe repeats](idempotency-and-retries.md#what-the-sdk-repeats) before you see an error. For what is left:
+
+| What you have                    | Do this                                                                         |
+| :------------------------------- | :------------------------------------------------------------------------------ |
+| `mayHaveApplied` is `true`       | Try again with the **same** idempotency key, within 24 hours                    |
+| `retryAfterMs` is a number       | Try again after that time, from a queue or a timer of your own                  |
+| A limit of runs at the same time | Try later, or use `waitForSlotMs`                                               |
+| Status 400, 401, 403, 404 or 422 | Stop. The same call gives the same answer: change the code, the key or the plan |
+| Status 402                       | Stop, and tell the owner                                                        |
+| Anything else                    | Log `reason` and `traceId`, and throw                                           |
+
+[07-errors.ts](../examples/07-errors.ts) does this in one function.
+
 ## The id in an error
 
 When a wait or a follow fails, `error.id` holds the run or the deployment. After `startAndWait` it tells you that the run was started, and which one:

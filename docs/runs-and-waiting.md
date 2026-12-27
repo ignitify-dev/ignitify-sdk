@@ -55,6 +55,22 @@ Each run that the SDK gives you has its id in `run_id`. It is the id that `start
 
 If your process can restart while a run goes on, use `start`, store the `run_id`, and call `wait` with it.
 
+## Read a run
+
+```ts
+const run = await ignitify.runs.get(runId);
+const { payload } = run.payload as { payload: { image_url: string } };
+console.log(run.task_name, run.status, payload.image_url);
+```
+
+Some names differ from what you sent:
+
+| You sent                 | A run has                   | Note                                                                                    |
+| :----------------------- | :-------------------------- | :-------------------------------------------------------------------------------------- |
+| `payload`                | `run.payload.payload`       | `run.payload` is a record of the platform, and your value is inside it                  |
+| `task`                   | `run.task_name`             | Always the slug, also when you sent an id. The filter of `runs.list` is `task_name` too |
+| `deployment_id: 'dep_…'` | `run.deployment_id`, a UUID | Do not compare the two: see [Ids](reference.md#ids)                                     |
+
 ## Stop and delete
 
 ```ts
