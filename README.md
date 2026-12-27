@@ -111,7 +111,7 @@ await saveRunId(user.id, run.run_id);
 
 Take the idempotency key from the event, never from a random value. The server keeps a key for at least 24 hours: do not send it again after that, because it can then start a second run. In rare cases a run can still start twice, so write the task so that a second run does no harm.
 
-**When the plan's limit is reached,** a start is refused; it does not wait in line. `waitForSlotMs` tries again for some time:
+**When a limit is reached** (the plan's, or `run.concurrency.limit` in `task.yaml`), a start is refused; it does not wait in line. `waitForSlotMs` tries again for some time:
 
 ```ts
 await ignitify.runs.start({ task: 'resize-image', payload }, { waitForSlotMs: 10_000 });

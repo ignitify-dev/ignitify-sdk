@@ -201,12 +201,15 @@ describe('waitForSlotMs', () => {
     expect(api.sent).toHaveLength(1);
   });
 
-  it('starts when a slot is free, with the same key', async () => {
-    const full = refusal(429, 'concurrent-run-quota');
-    const api = script(full, full, full, full, started());
-    expect((await settle(clientOf(api).runs.start(START, { waitForSlotMs: 60_000 }))).run_id).toBe('run_1');
-    expect(new Set(api.sent.map((s) => s.headers.get('idempotency-key'))).size).toBe(1);
-  });
+  it.each(['concurrent-run-quota', 'run-unit-quota', 'task-concurrency-limit'])(
+    'waits after %s and starts when a slot is free, with the same key',
+    async (reason) => {
+      const full = refusal(429, reason);
+      const api = script(full, full, full, full, started());
+      expect((await settle(clientOf(api).runs.start(START, { waitForSlotMs: 60_000 }))).run_id).toBe('run_1');
+      expect(new Set(api.sent.map((s) => s.headers.get('idempotency-key'))).size).toBe(1);
+    },
+  );
 
   it('gives the refusal when the time is over', async () => {
     const api = script(refusal(429, 'concurrent-run-quota'));

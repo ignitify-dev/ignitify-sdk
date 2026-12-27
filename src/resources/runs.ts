@@ -66,8 +66,9 @@ export interface RunScheduleParams<P = unknown> extends RunParams<P> {
 
 export interface RunStartOptions extends IdempotentOptions {
   /**
-   * While a limit of runs at the same time is reached, try again for this long. Default 0. Another failure on the way
-   * has its normal repeats, so the call can take longer: up to `maxRetries` pauses of 30 seconds, and the tries.
+   * While a limit of runs at the same time is reached (of the plan or of the task), try again for this long. Default 0.
+   * Another failure on the way has its normal repeats, so the call can take longer: up to `maxRetries` pauses of 30
+   * seconds, and the tries.
    */
   readonly waitForSlotMs?: number | undefined;
 }

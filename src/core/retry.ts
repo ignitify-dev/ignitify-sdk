@@ -27,8 +27,12 @@ const REPEAT: ReadonlySet<string> = new Set([
   API_ERROR.OBS_UNAVAILABLE,
 ]);
 
-/** The workspace runs as much as its plan allows at one time. Another run must end first. */
-const NO_SLOT: ReadonlySet<string> = new Set([REFUSAL_REASON.CONCURRENT_RUN_QUOTA, REFUSAL_REASON.RUN_UNIT_QUOTA]);
+/** The plan, or the task's own `run.concurrency.limit`, allows no more runs at one time. Another run must end first. */
+const NO_SLOT: ReadonlySet<string> = new Set([
+  REFUSAL_REASON.CONCURRENT_RUN_QUOTA,
+  REFUSAL_REASON.RUN_UNIT_QUOTA,
+  REFUSAL_REASON.TASK_CONCURRENCY_LIMIT,
+]);
 
 /** A server error that a new try cannot change. */
 const LASTING: ReadonlySet<string> = new Set([API_ERROR.AGENT_OUTDATED_CURSOR]);

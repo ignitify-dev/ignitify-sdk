@@ -47,6 +47,10 @@ interface TaskConfigFile {
 		readonly timeout_sec?: number;
 		/** The most seconds one try of a run may last: from `timeout_sec` up to the platform's multiple of it. */
 		readonly deadline_sec?: number;
+		/** The most runs of this task that may be active at the same time. Absent: only the plan's limits apply. */
+		readonly concurrency?: {
+			readonly limit: number;
+		};
 	};
 	readonly schedules?: readonly TaskScheduleDeclaration[];
 	readonly on_finish?: TaskOnFinishDeclaration;

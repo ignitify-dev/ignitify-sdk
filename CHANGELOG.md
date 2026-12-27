@@ -4,6 +4,15 @@ All notable changes of `@ignitify/sdk`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- `run.concurrency.limit` of `task.yaml` is in the types and in the deploy checks. Version 0.1 refuses a file with this key.
+- `run_concurrency_limit` in a deployment.
+- `waitForSlotMs` also waits while the task has reached its own limit (`task-concurrency-limit`).
+- The reason `delivery-id-reused`: a webhook call that uses the delivery id of another body gets 422.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed

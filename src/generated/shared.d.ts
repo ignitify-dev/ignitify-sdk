@@ -373,10 +373,10 @@ export declare const API_ERROR: {
 	readonly TENANT_DISABLED: "tenant-disabled";
 	/** 403: the tenant has no tier grant (an unfinished onboarding). */
 	readonly NO_TIER_GRANT: "no-tier-grant";
-	/** 403 on a run or a hook trigger, 400 on a deploy: the tier withholds a capability. A deploy whose file asks for
+	/** 403 on a run, 400 on a deploy: the tier withholds a capability. A deploy whose file asks for
 	 *  schedules or webhooks that the tier does not sell gets 403 with `field`, the key of the file. */
 	readonly CAPABILITY_DENIED: "capability-denied";
-	/** 403 on a run or a hook trigger, 400 on a deploy: a declared number is above the plan limit. */
+	/** 403 on a run, 400 on a deploy: a declared number is above the plan limit. */
 	readonly CEILING_EXCEEDED: "ceiling-exceeded";
 	/** 403: the person denied the device sign-in. */
 	readonly DEVICE_LOGIN_DENIED: "device-login-denied";
@@ -446,6 +446,9 @@ export declare const API_ERROR: {
 	readonly UNSUPPORTED_MEDIA_TYPE: "unsupported-media-type";
 	/** 422: this `Idempotency-Key` was used for a different request. */
 	readonly IDEMPOTENCY_KEY_REUSED: "idempotency-key-reused";
+	/** 422: a hook trigger whose delivery id (`x-ignitify-delivery`) already came with another body.
+	 *  No run is made and the first run stays; a new event needs a new id. */
+	readonly DELIVERY_ID_REUSED: "delivery-id-reused";
 	/** 429: a protective rate limit (the API, a hook, package advice, tenant app reads), every deploy upload slot taken, or a server with too much work waiting. */
 	readonly RATE_LIMITED: "rate-limited";
 	/** 429: the source spent its failed-authentication budget. Never retried: the key is bad. */
@@ -457,9 +460,11 @@ export declare const API_ERROR: {
 	/** 429: a device poll came too early; wait `interval` seconds. */
 	readonly SLOW_DOWN: "slow-down";
 	/**
-	 * 429: a hook trigger the account may not run now. The answer a hook's sender gets for a credit
-	 * refusal: the sender is a third party, so it names no credit and no number, and sends no
-	 * `Retry-After`. The tenant's own doors answer the credit reason itself (402).
+	 * 429 or 403: a hook trigger the account may not run. The one answer a hook's sender gets for every
+	 * refusal about the account (a limit, the credit, a capability, a ceiling, the account's state): the
+	 * sender is a third party, so it does not say which. 429: a later call can pass, with `Retry-After`
+	 * when a clock knows when; 403: only the owner can change it. The tenant's own doors answer the
+	 * true reason.
 	 */
 	readonly ACCOUNT_LIMIT: "account-limit";
 	/** 500: a server bug; the detail is in the server log only. */
@@ -486,12 +491,13 @@ export declare const API_ERROR: {
 	 */
 	readonly DEPLOY_BUSY: "deploy-busy";
 	/** 503: a run waited too long for its turn and was undone; no run was made.
-	 *  Retry after `Retry-After` (with the same idempotency key, if one was sent). */
+	 *  Retry after `Retry-After` (with the same idempotency key, if one was sent). A hook trigger
+	 *  answers it also when the platform has no room for the run, then without `Retry-After`. */
 	readonly ADMISSION_BUSY: "admission-busy";
 };
 type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR];
 /**
- * The tier limit refusals: a closed set, like a status enum. Status 429, except `pinned-host-capacity`
+ * The limit refusals: a closed set, like a status enum. Status 429, except `pinned-host-capacity`
  * (503) and the credit refusals of a prepaid tenant (402).
  */
 export declare const REFUSAL_REASON: {
@@ -504,6 +510,7 @@ export declare const REFUSAL_REASON: {
 	readonly API_KEY_QUOTA: "api-key-quota";
 	readonly CONCURRENT_RUN_QUOTA: "concurrent-run-quota";
 	readonly RUN_UNIT_QUOTA: "run-unit-quota";
+	readonly TASK_CONCURRENCY_LIMIT: "task-concurrency-limit";
 	readonly RUN_RATE_QUOTA: "run-rate-quota";
 	readonly DEPLOYMENT_RATE_QUOTA: "deployment-rate-quota";
 	readonly MONTHLY_EGRESS_QUOTA: "monthly-egress-quota";
@@ -781,6 +788,9 @@ export interface Deployment {
 	readonly run_preset: string | null;
 	readonly run_timeout_sec: number | null;
 	readonly run_deadline_sec: number | null;
+	/** The deploy's `run.concurrency.limit`: how many runs of the task may be active when a run of this deployment
+	 *  starts. `null` when it declared none. A redeploy can change it. */
+	readonly run_concurrency_limit: number | null;
 	/** The schedules the deploy's `task.yaml` declares, without their payloads; empty when it declares none. */
 	readonly declared_schedules: readonly DeclaredSchedule[];
 	/** Why the async build failed; meaningful only while `status` is FAILED. */
