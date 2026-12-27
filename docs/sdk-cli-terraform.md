@@ -33,7 +33,7 @@ The SDK does not call the CLI, and you do not need to install it for a deploy.
 
 Do not let two tools own the same thing.
 
-- **`task.yaml` is the only definition of a task:** also of its schedules, its callback and its webhook. The SDK has no second way to declare them in code. These three keys are new: see [the note](deploying-from-ci.md#schedules-callback-and-webhook).
+- **`task.yaml` is the only definition of a task:** also of its schedules, its callback and its webhook. The SDK has no second way to declare them in code. See [Deploy from CI](deploying-from-ci.md#schedules-callback-and-webhook).
 - **What belongs to one customer** is made by your application with the SDK, and its id is in your database.
 - **A schedule from `task.yaml`** cannot be edited with a call: you get `managed-by-task-yaml`. Change the file and deploy. You can pause it.
 - **Secret values** are in no file. Store them with `secrets.set` or `secret:set`.

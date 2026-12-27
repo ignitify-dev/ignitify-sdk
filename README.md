@@ -144,7 +144,7 @@ try {
 
 A callback can arrive twice, or be lost when your server is down for long. Remember `event.delivery_id`, and check old unfinished runs with `runs.get`.
 
-The address and the secret come from `on_finish` in `task.yaml` (a [new key](docs/deploying-from-ci.md#schedules-callback-and-webhook), not released yet). More: [Webhooks and callbacks](docs/webhooks-and-callbacks.md)
+The address and the secret come from `on_finish` in `task.yaml`. More: [Webhooks and callbacks](docs/webhooks-and-callbacks.md)
 
 ## Deploy from CI
 

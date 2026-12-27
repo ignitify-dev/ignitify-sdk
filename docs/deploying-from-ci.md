@@ -41,7 +41,7 @@ When the folder cannot be uploaded, you get a `SourceError` with every problem i
 `task.yaml` can also declare when the task runs (`schedules`), who is told when a run ends (`on_finish`), and an address that starts it (`webhook`). One deploy then sets all of them: see [the file](../examples/tasks/nightly-aggregate/task.yaml) and [the script](../examples/18-deploy-task-yaml-keys.ts).
 
 > [!NOTE]
-> These three keys, and `run.deadline_sec`, are **not released yet**. Until then a deploy that has them is refused with a 400.
+> A project that also deploys with the CLI needs CLI 3.15.0 or newer for these three keys and for `run.deadline_sec`.
 
 ## The key
 

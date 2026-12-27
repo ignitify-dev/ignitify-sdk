@@ -32,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
 
 ### Set it up
 
-Put the address and the name of a secret into `task.yaml` (a [new key](deploying-from-ci.md#schedules-callback-and-webhook), not released yet):
+Put the address and the name of a secret into `task.yaml`:
 
 ```yaml
 on_finish:
@@ -100,7 +100,7 @@ const response = await fetch(webhookUrl, {
 
 ### Create a webhook
 
-Declare it in `task.yaml` (a [new key](deploying-from-ci.md#schedules-callback-and-webhook), not released yet). You choose the secret, and the address stays the same after each deploy:
+Declare it in `task.yaml`. You choose the secret, and the address stays the same after each deploy:
 
 ```yaml
 webhook:
