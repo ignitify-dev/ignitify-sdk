@@ -4,6 +4,19 @@ All notable changes of `@ignitify/sdk`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Added
+
+- `webhook.verify`, `webhook.header` and `webhook.payload` of `task.yaml` are in the types and in the deploy checks: take events straight from Stripe, GitHub and others. Version 0.2 refuses a file with these keys.
+- `WebhookEvent`: what a run gets from such a webhook, with the headers and the exact body.
+- `keep_old_sec` in `secrets.set`: webhook calls signed with the old value stay good for a time. `secrets.set` now gives the answer of the API.
+- `declared`, `verify`, `header` and `payload` in a hook; `webhook_verify`, `webhook_header` and `webhook_payload` in a deployment; `payload_omitted` in a run of a list; `previous_expires_at` in a secret; `max_webhook_body_bytes` in the limits of `whoami`.
+- The reason `headers-too-large`.
+
+### Changed
+
+- To find the webhook from `task.yaml`, read `declared`, not `secret_name`: with `verify: task` it has no name.
+- A list of runs leaves out a payload over 16 KiB. `runs.get` gives it.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

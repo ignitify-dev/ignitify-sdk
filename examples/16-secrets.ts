@@ -9,6 +9,12 @@ export async function rotate(name: string, value: string): Promise<void> {
   await ignitify.secrets.set({ name, value });
 }
 
+// A webhook secret: the sender still signs with the old value. Calls with either value are good for a day.
+export async function rotateWebhookSecret(name: string, value: string): Promise<string | null> {
+  const answer = await ignitify.secrets.set({ name, value, keep_old_sec: 24 * 60 * 60 });
+  return answer.previous_expires_at;
+}
+
 // First set-up: keep a value that is already there. The SDK sends its own idempotency key with `ifAbsent`, so `false`
 // does not come from an earlier try of this same call.
 export async function setOnce(name: string, value: string): Promise<boolean> {

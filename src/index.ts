@@ -50,6 +50,7 @@ export type {
   ScheduleStatus,
   SecretGetResponse,
   SecretSetRequest,
+  SecretSetResponse,
   TaskCreateResponse,
   TaskDeleteResponse,
   TaskDeletionPreviewResponse,
@@ -65,6 +66,7 @@ export type {
   UserRemoveResponse,
   VmDeleteResponse,
   Vm,
+  WebhookEvent,
   WhoamiResponse,
 } from './generated/shared.js';
 export type { GroupCreateParams, Groups, Keys, Users } from './resources/access.js';
@@ -91,7 +93,7 @@ export type {
   Schedules,
   ScheduleUpdateParams,
 } from './resources/schedules.js';
-export type { Secrets, SecretSetOptions } from './resources/secrets.js';
+export type { Secrets, SecretSetOptions, SecretSetParams } from './resources/secrets.js';
 export type { Tasks } from './resources/tasks.js';
 export type { PayloadOf, ResultOf, TaskModule, TypedTask } from './resources/typed-task.js';
 export type { Usage, UsageParams } from './resources/usage.js';

@@ -1,4 +1,33 @@
 // Generated from the source of the Ignitify platform. Do not edit: the next export replaces this file.
+declare const WEBHOOK_PROVIDERS: readonly [
+	"stripe",
+	"github",
+	"shopify",
+	"linear",
+	"vercel",
+	"sentry",
+	"cal-com",
+	"calendly"
+];
+type WebhookProvider = (typeof WEBHOOK_PROVIDERS)[number];
+declare const WEBHOOK_VERIFY: {
+	/** The platform's own signature headers. The default. */
+	readonly IGNITIFY: "ignitify";
+	/** The open Standard Webhooks format, with the `webhook-*` or the `svix-*` header names. */
+	readonly STANDARD: "standard-webhooks";
+	/** One header equals the secret. */
+	readonly TOKEN: "token";
+	/** The platform checks no signature: the task does. */
+	readonly TASK: "task";
+};
+type WebhookVerify = (typeof WEBHOOK_VERIFY)[keyof typeof WEBHOOK_VERIFY] | WebhookProvider;
+declare const WEBHOOK_PAYLOAD: {
+	/** The run's payload is the JSON body. Only with `ignitify`, where it is the default. */
+	readonly JSON: "json";
+	/** The run's payload is a `WebhookEvent`. */
+	readonly RAW: "raw";
+};
+type WebhookPayload = (typeof WEBHOOK_PAYLOAD)[keyof typeof WEBHOOK_PAYLOAD];
 declare const SCHEDULE_OVERLAP: {
 	readonly SKIP: "skip";
 	readonly ALLOW: "allow";
@@ -28,8 +57,14 @@ interface TaskOnFinishDeclaration {
 	readonly secret: string;
 }
 interface TaskWebhookDeclaration {
-	/** The NAME of the vault secret the senders sign with, never its value. */
-	readonly secret: string;
+	/** Who checks a call, and how. Absent: `ignitify`, the platform's own signature. */
+	readonly verify?: WebhookVerify;
+	/** The NAME of the vault secret that the calls are checked with, never its value. Always there but with `task`, which has none. */
+	readonly secret?: string;
+	/** The header that holds the secret. Only with `token`, and required there. */
+	readonly header?: string;
+	/** What a run gets. Only with `ignitify`; every other value of `verify` gives a `WebhookEvent`. Absent: `json`. */
+	readonly payload?: WebhookPayload;
 }
 interface TaskConfigFile {
 	readonly schema_version: typeof TASK_CONFIG_SCHEMA_VERSION;

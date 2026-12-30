@@ -69,6 +69,7 @@ const TABLE: Readonly<Record<Reason, readonly [status: number, repeat: Repeat]>>
   'secret-too-large': [413, 'no'],
   'payload-too-large': [413, 'no'],
   'unsupported-media-type': [415, 'no'],
+  'headers-too-large': [431, 'no'],
   'idempotency-key-reused': [422, 'no'],
   'delivery-id-reused': [422, 'no'],
   'rate-limited': [429, 'timed'],

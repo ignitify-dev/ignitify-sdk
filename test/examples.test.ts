@@ -262,8 +262,8 @@ describe('13 webhook create', async () => {
     answers(refusal(404, 'hook-not-found'));
     expect(await settle(webhookExists('hook_1'))).toBe(false);
     const rows = [
-      { id: '1', hook_id: 'h1', resource_id: 'hook_1', secret_name: null },
-      { id: '2', hook_id: 'h2', resource_id: 'hook_2', secret_name: 'WEBHOOK_SECRET' },
+      { id: '1', hook_id: 'h1', resource_id: 'hook_1', declared: false, secret_name: null },
+      { id: '2', hook_id: 'h2', resource_id: 'hook_2', declared: true, secret_name: 'WEBHOOK_SECRET' },
     ];
     answers(json({ hooks: rows }), anyAnswer());
     await settle(deleteHandMadeWebhooks('t'));
@@ -410,8 +410,8 @@ describe('18 deploy with the keys of task.yaml', async () => {
     });
   });
   it('finds the address of the declared webhook', async () => {
-    const byHand = { id: '1', hook_id: 'h1', secret_name: null };
-    answers(json({ hooks: [byHand, { id: '2', hook_id: 'h2', secret_name: 'WEBHOOK_SECRET' }] }));
+    const byHand = { id: '1', hook_id: 'h1', declared: false, secret_name: null };
+    answers(json({ hooks: [byHand, { id: '2', hook_id: 'h2', declared: true, secret_name: 'WEBHOOK_SECRET' }] }));
     expect(await settle(webhookAddress())).toBe('https://api.ignitify.dev/hooks/trigger/h2');
     answers(json({ hooks: [byHand] }));
     expect(await errorOf(webhookAddress())).toMatchObject({ message: expect.stringContaining('no webhook') as string });

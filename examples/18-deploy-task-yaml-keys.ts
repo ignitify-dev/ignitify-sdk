@@ -30,8 +30,8 @@ export async function release(secrets: { readonly callback: string; readonly web
 // Treat it as a secret: do not print it in a CI log.
 export async function webhookAddress(): Promise<string> {
   for await (const hook of ignitify.hooks.list(TASK)) {
-    // A webhook made by hand can stand beside the declared one: only the declared one has a name.
-    if (hook.secret_name) return hook.url;
+    // A webhook made by hand can stand beside the declared one: `declared` tells them apart.
+    if (hook.declared) return hook.url;
   }
   throw new Error(`${TASK} has no webhook from task.yaml`);
 }

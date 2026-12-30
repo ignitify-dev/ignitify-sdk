@@ -107,7 +107,36 @@ webhook:
   secret: WEBHOOK_SECRET # a name; the value is a secret of the workspace
 ```
 
-`hooks.list(task)` gives the address in `url`; the declared webhook is the one with a `secret_name`. Treat the address as a secret too.
+`hooks.list(task)` gives the address in `url`; the webhook from `task.yaml` has `declared: true`. Treat the address as a secret too.
+
+### Take events straight from a provider
+
+`webhook.verify` tells Ignitify how the sender signs. Then no relay of your own is needed:
+
+```yaml
+webhook:
+  verify: github # or stripe, shopify, linear, vercel, sentry, cal-com, calendly, standard-webhooks, token, task
+  secret: GITHUB_SECRET
+```
+
+The payload of the run is then a `WebhookEvent`, not the JSON body:
+
+```ts
+import type { WebhookEvent } from '@ignitify/sdk';
+
+export function run(event: WebhookEvent) {
+  const kind = event.headers['x-github-event'];
+  const body = JSON.parse(event.raw_body);
+  return { kind, action: body.action };
+}
+```
+
+- `token`: the sender puts the secret itself in one header, and `header` names it.
+- ⚠️ `task`: Ignitify checks no signature, and there is no `secret`. Anyone with the address can start a run, so your task must check the call before it does any work. Compare a signed time with `received_at`, not with the clock.
+
+### Change the secret
+
+`secrets.set({ name, value, keep_old_sec: 86400 })` accepts calls signed with the old value for one more day, so the sender can move to the new one.
 
 `hooks.create(task)` makes one with no file. Its answer is the only one that shows the `secret`: store it at once. When `secret` is `null`, an answer was lost on the way. Delete that webhook and create a new one.
 

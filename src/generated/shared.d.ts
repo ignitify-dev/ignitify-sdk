@@ -140,6 +140,15 @@ export declare const PAGE_LIMIT_MAX = 100;
  * and its clients share it, so a client can tell a full page (more rows may follow) from the last one.
  */
 export declare function effectivePageLimit(raw: unknown, maxLimit?: number): number;
+/** The payload of a run that a webhook call started, for every `webhook.verify` but `ignitify`. */
+export interface WebhookEvent {
+	/** When the call arrived, in Unix seconds. Compare a signed time with this, not with the clock of the run. */
+	readonly received_at: number;
+	/** The headers of the call, in lower case. Without secrets, connection headers and a signature the platform checked. */
+	readonly headers: Readonly<Record<string, string>>;
+	/** The body as it arrived. Parse this text; it is what the sender signed. */
+	readonly raw_body: string;
+}
 /** The fixed catalogue. Read and write are separate for every resource; a delete is a write. */
 export declare const PERMISSION: {
 	readonly TASKS_READ: "tasks.read";
@@ -444,6 +453,8 @@ export declare const API_ERROR: {
 	readonly PAYLOAD_TOO_LARGE: "payload-too-large";
 	/** 415: a webhook trigger whose body is not JSON (`content-type` is not `application/json`). */
 	readonly UNSUPPORTED_MEDIA_TYPE: "unsupported-media-type";
+	/** 431: the headers of a webhook call that its run would get are over the maximum size. */
+	readonly HEADERS_TOO_LARGE: "headers-too-large";
 	/** 422: this `Idempotency-Key` was used for a different request. */
 	readonly IDEMPOTENCY_KEY_REUSED: "idempotency-key-reused";
 	/** 422: a hook trigger whose delivery id (`x-ignitify-delivery`) already came with another body.
@@ -615,6 +626,7 @@ interface UsageCounters {
 interface MonthlyLimitLine {
 	readonly axis: "egress" | "compute";
 	readonly unit: "bytes" | "seconds";
+	/** As the plan counts it: a plan can count a compute second on a large VM size more than once; `text` then says how. */
 	readonly used: number;
 	/**
 	 * `false` = the plan does not include this axis at all (egress on a plan with no outbound
@@ -658,6 +670,8 @@ interface WhoamiLimits {
 	readonly max_storage_mib: number;
 	/** PLATFORM-WIDE, the same for every tenant: the most bytes passed INTO a task (the run payload). */
 	readonly max_payload_bytes: number;
+	/** PLATFORM-WIDE, the same for every tenant: the largest body of a webhook call. Absent from an older server, whose limit is `max_payload_bytes`. */
+	readonly max_webhook_body_bytes?: number;
 	/** PLATFORM-WIDE, the same for every tenant: the most bytes a task sends BACK (result, error, chunk). */
 	readonly max_result_bytes: number;
 }
@@ -686,6 +700,11 @@ interface WhoamiCredit {
 	readonly balance_credits: number;
 	/** The credits owed, 0 or more; a later purchase pays it first. Running work not yet charged is not in it. */
 	readonly owed_credits: number;
+	/**
+	 * The credits used since the first one was added, with two decimals; running work not yet charged
+	 * is not in it. An older server does not send it.
+	 */
+	readonly used_credits?: number;
 }
 export interface WhoamiResponse {
 	readonly tenant_id: string;
@@ -798,8 +817,14 @@ export interface Deployment {
 	readonly notify_url: string | null;
 	/** `true`: the callback comes from `on_finish` in `task.yaml`. `false`: set by hand, or none. */
 	readonly notify_declared: boolean;
-	/** The vault name `webhook.secret` declares, never a value; `null` when the file declares no webhook. */
+	/** How the calls of the webhook in `task.yaml` are checked (`webhook.verify`); `null` when the file declares no webhook. */
+	readonly webhook_verify: string | null;
+	/** The vault name `webhook.secret` declares, never a value; `null` with no webhook, or when the task checks its calls. */
 	readonly webhook_secret_name: string | null;
+	/** The header that holds the secret; only with `token`. */
+	readonly webhook_header: string | null;
+	/** What a run of that webhook gets: `json` or `raw`; `null` with no webhook. */
+	readonly webhook_payload: string | null;
 	/** Bytes the image occupies in the store: `0` when none is present, `null` when present but unknown. */
 	readonly image_bytes: number | null;
 	readonly image_present: boolean;
@@ -865,6 +890,28 @@ export declare const RUN_CANCEL_CAUSE: {
 	readonly CREDIT_EXHAUSTED: "credit-exhausted";
 };
 export type RunCancelCause = (typeof RUN_CANCEL_CAUSE)[keyof typeof RUN_CANCEL_CAUSE];
+/**
+ * Why a PENDING run has not started. `free-plan-full`: runs of the free plan hold all the places of that
+ * plan. `deployment-busy`: the deployment runs one VM at a time, and another run uses it. `capacity`: the
+ * run waits for room. A client shows `RunWaiting.text`, so a reason it does not know needs no words of its own.
+ */
+export declare const RUN_WAIT_REASON: {
+	readonly FREE_PLAN_FULL: "free-plan-full";
+	readonly DEPLOYMENT_BUSY: "deployment-busy";
+	readonly CAPACITY: "capacity";
+};
+export type RunWaitReason = (typeof RUN_WAIT_REASON)[keyof typeof RUN_WAIT_REASON];
+/** Why a queued run waits, and until when. */
+export interface RunWaiting {
+	readonly reason: RunWaitReason;
+	/** Since when this try of the run waits (ISO). */
+	readonly since: string;
+	/** From this time on a run that has not started can end as FAILED (ISO). It is not an expected start. A paid run
+	 *  that waits longer than its first window gets a later time, and a full server can end it before that. */
+	readonly until: string;
+	/** The sentence to show, worded by the server. */
+	readonly text: string;
+}
 /** One run as the API shows it. */
 export interface RunAnswer {
 	readonly id: string;
@@ -879,6 +926,8 @@ export interface RunAnswer {
 	readonly timeout_sec: number;
 	readonly deadline_sec: number | null;
 	readonly payload: unknown;
+	/** `true` in a list, for a payload too large for a page (`payload` is `null` then); `GET /runs/:id` gives it. Else absent. */
+	readonly payload_omitted?: true;
 	readonly result: unknown;
 	readonly execution: Readonly<Record<string, unknown>> | null;
 	readonly instructions: unknown;
@@ -897,6 +946,12 @@ export interface RunAnswer {
 	readonly updated_at: string;
 	readonly created_at: string;
 	readonly deleted_at: string | null;
+	/**
+	 * Why a PENDING run waits. Only the answers about one run carry it (`GET /runs/:id` and its timeline),
+	 * never a list. Absent in every other status, on a run that is not to wait (`on_busy: reject`; it is
+	 * PENDING only while no server takes work), and when the reason could not be read.
+	 */
+	readonly waiting?: RunWaiting;
 }
 /**
  * Something the platform changed about a run on the way in, and the caller should know.
@@ -1082,8 +1137,16 @@ export interface HookAnswer {
 	readonly task_id: string;
 	readonly resource_id: string;
 	readonly hook_id: string;
-	/** The vault secret a webhook declared in `task.yaml` signs with, by name; `null`: made by hand. */
+	/** `true`: `task.yaml` declares it. `false`: made by hand. */
+	readonly declared: boolean;
+	/** Who checks its calls, and how: a value of `webhook.verify`. */
+	readonly verify: string;
+	/** The vault secret a declared webhook is checked with, by name; `null`: made by hand, or the task checks its calls. */
 	readonly secret_name: string | null;
+	/** The header that holds the secret; only with `token`. */
+	readonly header: string | null;
+	/** What its runs get: `json`, the JSON body, or `raw`, a `WebhookEvent`. */
+	readonly payload: string;
 	readonly created_at: string;
 }
 /** `GET /tasks/:id/hooks` — one page, oldest first. */
@@ -1103,6 +1166,20 @@ export interface NotifySetResponse {
 export interface SecretSetRequest {
 	readonly name: string;
 	readonly value: string;
+	/**
+	 * Keep the replaced value valid for webhook calls for this many seconds (1 to 604800), so the sender
+	 * can move to the new one. Absent: the old value stops at once. Runs and callbacks use the new value.
+	 */
+	readonly keep_old_sec?: number;
+}
+/** The `POST /secrets` answer. */
+export interface SecretSetResponse {
+	readonly name: string;
+	readonly stored: true;
+	/** Until when webhook calls signed with the old value are accepted; `null` when no old value counts. */
+	readonly previous_expires_at: string | null;
+	/** True when an older value was still valid and this change ended it. */
+	readonly older_value_stopped: boolean;
 }
 export interface SecretListResponse {
 	readonly secrets: readonly SecretGetResponse[];
@@ -1111,6 +1188,8 @@ export interface SecretListResponse {
 export interface SecretGetResponse {
 	readonly name: string;
 	readonly updated_at: string;
+	/** Until when webhook calls signed with the value before this one are accepted, or `null`. */
+	readonly previous_expires_at: string | null;
 }
 /** A pending one-time schedule. */
 export interface OnceSchedule {
@@ -1289,7 +1368,8 @@ declare const CREDIT_HISTORY_KINDS: readonly [
 	"usage",
 	"adjustment",
 	"refund",
-	"chargeback"
+	"chargeback",
+	"gift"
 ];
 type CreditHistoryKind = (typeof CREDIT_HISTORY_KINDS)[number];
 interface CreditHistory {
@@ -1419,6 +1499,11 @@ interface UsageDay {
 }
 export interface UsageSeriesResponse {
 	readonly days: number;
+	/**
+	 * Whole credits used in the `days` days, runs and builds, rounded once: the rounded days of
+	 * `series` need not add up to it. `null` when the workspace has no wallet.
+	 */
+	readonly credits_used: number | null;
 	/**
 	 * The credit history, newest first, at most 30 rows, whatever `days` is; `null` when
 	 * the workspace has no wallet.

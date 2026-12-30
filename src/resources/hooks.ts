@@ -6,7 +6,7 @@ import type { Transport } from '../http.js';
 /** `url` is absolute. `secret` is shown once; `null` only when an answer was lost: delete the hook and create it again. */
 export type HookCreated = HookCreateResponse;
 
-/** `url` is absolute. `secret_name` is the name from `webhook.secret` in task.yaml; `null` for a hook made by hand. */
+/** `url` is absolute. `declared`: it comes from `webhook` in task.yaml; `false` for a hook made by hand. */
 export type Hook = HookAnswer & { readonly url: string };
 
 /** The parameter `task` is the slug or an id of the task; `hookId` is the `resource_id` of a hook. */

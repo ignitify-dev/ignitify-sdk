@@ -177,12 +177,12 @@ To make one, see [Deploy](#deploy).
 
 A hook is a webhook of a task. Guide: [Webhooks and callbacks](webhooks-and-callbacks.md)
 
-| Call                            | Needs         | Gives                                                 |
-| :------------------------------ | :------------ | :---------------------------------------------------- |
-| `hooks.create(task)`            | `hooks.write` | `HookCreated`: `url`, and `secret` **only this once** |
-| `hooks.list(task, PageParams?)` | `hooks.read`  | `List<Hook>`: `url`, `secret_name`                    |
-| `hooks.get(hookId)`             | `hooks.read`  | `Hook`                                                |
-| `hooks.delete(hookId)`          | `hooks.write` | Nothing                                               |
+| Call                            | Needs         | Gives                                                                         |
+| :------------------------------ | :------------ | :---------------------------------------------------------------------------- |
+| `hooks.create(task)`            | `hooks.write` | `HookCreated`: `url`, and `secret` **only this once**                         |
+| `hooks.list(task, PageParams?)` | `hooks.read`  | `List<Hook>`: `url`, `declared`, `verify`, `secret_name`, `header`, `payload` |
+| `hooks.get(hookId)`             | `hooks.read`  | `Hook`                                                                        |
+| `hooks.delete(hookId)`          | `hooks.write` | Nothing                                                                       |
 
 **Reasons:** `hook-not-found`, `webhook-quota`, `capability-denied`.
 
@@ -190,12 +190,12 @@ A hook is a webhook of a task. Guide: [Webhooks and callbacks](webhooks-and-call
 
 A task reads them as `ctx.secrets`. No call gives a value back.
 
-| Call                                              | Needs           | Gives                                                                          |
-| :------------------------------------------------ | :-------------- | :----------------------------------------------------------------------------- |
-| `secrets.set({ name, value }, SecretSetOptions?)` | `secrets.write` | Nothing. Creates or overwrites; the next run gets the new value with no deploy |
-| `secrets.list()`                                  | `secrets.read`  | An array of `name` and `updated_at`                                            |
-| `secrets.get(name)`                               | `secrets.read`  | `name` and `updated_at`                                                        |
-| `secrets.delete(name)`                            | `secrets.write` | Nothing                                                                        |
+| Call                                                             | Needs           | Gives                                                                                                                                                                       |
+| :--------------------------------------------------------------- | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `secrets.set({ name, value, keep_old_sec? }, SecretSetOptions?)` | `secrets.write` | `SecretSetResponse`. Creates or overwrites; the next run gets the new value with no deploy. `keep_old_sec`: webhook calls signed with the old value stay good for that time |
+| `secrets.list()`                                                 | `secrets.read`  | An array of `name` and `updated_at`                                                                                                                                         |
+| `secrets.get(name)`                                              | `secrets.read`  | `name` and `updated_at`                                                                                                                                                     |
+| `secrets.delete(name)`                                           | `secrets.write` | Nothing                                                                                                                                                                     |
 
 **Reasons:** `secret-exists` (with `ifAbsent`), `secret-not-found`, `secret-quota`, `secret-too-large`.
 

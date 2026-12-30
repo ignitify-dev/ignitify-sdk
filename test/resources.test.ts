@@ -85,6 +85,13 @@ describe('what goes out', () => {
       '{"name":"N","value":"v"}',
       'no key',
     ],
+    [
+      'secrets.set with keep_old_sec',
+      (i) => i.secrets.set({ value: 'v', name: 'N', keep_old_sec: 3600 }),
+      'POST /secrets',
+      '{"name":"N","value":"v","keep_old_sec":3600}',
+      'no key',
+    ],
     ['secrets.list', (i) => i.secrets.list(), 'GET /secrets', null, 'no key'],
     ['secrets.get', (i) => i.secrets.get('N'), 'GET /secrets/N', null, 'no key'],
     ['secrets.delete', (i) => i.secrets.delete('N'), 'DELETE /secrets/N', null, 'no key'],
@@ -161,11 +168,22 @@ describe('what comes back', () => {
 
   it('a call whose answer tells nothing gives nothing, also for a 204', async () => {
     const i = clientOf(script(json({ name: 'N', stored: true, deleted: {} })));
-    expect(await i.secrets.set({ name: 'N', value: 'v' })).toBeUndefined();
     expect(await i.secrets.delete('N')).toBeUndefined();
     expect(await i.hooks.delete('hook_1')).toBeUndefined();
     const empty = clientOf(script(new Response(null, { status: 204 })));
     expect(await empty.schedules.delete('sch_1')).toBeUndefined();
+  });
+
+  it('secrets.set tells until when the old value is accepted', async () => {
+    const answer = {
+      name: 'N',
+      stored: true,
+      previous_expires_at: '2027-01-01T00:00:00.000Z',
+      older_value_stopped: false,
+    };
+    expect(await clientOf(script(json(answer, 201))).secrets.set({ name: 'N', value: 'v', keep_old_sec: 60 })).toEqual(
+      answer,
+    );
   });
 
   it('a hook has its whole address, wherever it comes from', async () => {

@@ -35,12 +35,12 @@ export async function webhookExists(hookId: string): Promise<boolean> {
   }
 }
 
-// Only the ones made by hand. A webhook from task.yaml has a `secret_name`: if you delete it while the key is still in
-// the file, the next deploy makes a new one with a new address.
+// Only the ones made by hand. If you delete a webhook from task.yaml while the key is still in the file, the next
+// deploy makes a new one with a new address.
 export async function deleteHandMadeWebhooks(task: string): Promise<void> {
   const ids: string[] = [];
   for await (const hook of ignitify.hooks.list(task)) {
-    if (hook.secret_name === null) ids.push(hook.resource_id);
+    if (hook.declared === false) ids.push(hook.resource_id);
   }
   for (const id of ids) await ignitify.hooks.delete(id);
 }
