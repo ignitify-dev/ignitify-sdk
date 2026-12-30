@@ -60,7 +60,7 @@ function rootConfigName(paths) {
 var SOURCE_EXCLUDED_DIRS = Object.freeze([".git", ".ignitify", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache"]);
 var SOURCE_EXCLUDED_ROOT_DIRS = Object.freeze(["target", "dist"]);
 var SOURCE_EXCLUDED_FILE_PREFIXES = Object.freeze([".env"]);
-var CREDENTIAL_KEYS = Object.freeze({ ".npmrc": /^[ \t]*(?![#;])[^=\n]*_(?:authToken|auth|password)[ \t]*=[ \t]*(?!\$\{\w+\}[ \t]*$)\S/m, ".yarnrc.yml": /^[ \t]*npmAuth(?:Token|Ident)[ \t]*:[ \t]*(?!["']?\$\{\w+\}["']?[ \t]*$)\S/m });
+var CREDENTIAL_KEYS = Object.freeze({ ".npmrc": /^(?![ \t]*[#;])[^=\n]*_(?:authToken|auth|password)[ \t]*=[ \t]*(?!\$\{\w+\}[ \t]*$)\S/m, ".yarnrc.yml": /^[ \t]*npmAuth(?:Token|Ident)[ \t]*:[ \t]*(?!["']?\$\{\w+\}["']?[ \t]*$)\S/m });
 var CREDENTIAL_CHECKED_FILES = Object.freeze(Object.keys(CREDENTIAL_KEYS));
 function credentialReason(relPath, text) {
   const base = relPath.slice(relPath.lastIndexOf("/") + 1);
