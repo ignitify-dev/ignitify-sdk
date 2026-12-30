@@ -1,6 +1,6 @@
 {
   "name": "@ignitify/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The official Ignitify SDK for TypeScript and JavaScript: start, schedule, watch and deploy tasks from your own code.",
   "keywords": [
     "ignitify",
